@@ -1,0 +1,20 @@
+/* Visual estimates based on the supplied screenshot; exact font is unknown. */
+:root {
+  --ak-background: #faf5ed;
+  --ak-header: #fcfaf6;
+  --ak-hero: #222a17;
+  --ak-green: #254319;
+  --ak-cta: #254319;
+  --ak-heading: #182d14;
+  --ak-text: #20201d;
+  --ak-cream: #f7f1e6;
+  --ak-gold: #a48c56;
+  --ak-divider: #ded8d0;
+  --ak-burgundy: #7e1927;
+  --ak-serif: Georgia, 'Times New Roman', serif;
+  --ak-sans: 'Open Sans', 'IBM Plex Sans Arabic', Arial, sans-serif;
+  --ak-sans-ar: 'Cairo', 'IBM Plex Sans Arabic', Arial, sans-serif;
+  --ak-serif-ar: 'Cairo', 'IBM Plex Sans Arabic', sans-serif;
+  --ak-radius: 16px;
+  --ak-button-radius: 8px;
+}

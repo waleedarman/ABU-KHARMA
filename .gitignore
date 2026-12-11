@@ -1,0 +1,111 @@
+﻿# Dependencies
+node_modules/
+
+# Build output
+/dist/
+/build/
+/dist-ssr/
+/.vite/
+/coverage/
+
+# Tool caches
+.cache/
+.eslintcache
+.oxlint-cache
+*.tsbuildinfo
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.secret
+*-credentials.json
+service-account*.json
+secrets/
+credentials/
+
+# Local databases and sensitive backups
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.bak
+*.backup
+backups/
+backup/
+
+# Temporary files
+.tmp/
+tmp/
+temp/
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+*.orig
+
+# Local archives and exported bundles
+*.zip
+
+# Design references and obsolete mockups (keep local copies)
+/design-reference/
+/reference/
+/mockups/
+/design-mockups/
+/CURSOR-PROMPT.md
+
+# Explicitly temporary image exports (active assets remain tracked)
+*-temp.png
+*-temp.jpg
+*-temp.jpeg
+*-temp.webp
+*-tmp.png
+*-tmp.jpg
+*-tmp.jpeg
+*-tmp.webp
+temp-*.png
+temp-*.jpg
+temp-*.jpeg
+temp-*.webp
+tmp-*.png
+tmp-*.jpg
+tmp-*.jpeg
+tmp-*.webp
+*-mockup.png
+*-mockup.jpg
+*-mockup.jpeg
+*-mockup.webp
+
+# IDE and editor state
+.idea/
+.fleet/
+.history/
+.vs/
+.vscode/*
+!.vscode/extensions.json
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Operating system files
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini

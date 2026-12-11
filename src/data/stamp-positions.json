@@ -1,0 +1,78 @@
+{
+  "sceneSize": [
+    1536,
+    510
+  ],
+  "slots": [
+    {
+      "id": 1,
+      "asset": "images/stamp-01.png",
+      "left": 40.7552,
+      "top": 19.2157,
+      "width": 8.5938,
+      "height": 24.5098
+    },
+    {
+      "id": 2,
+      "asset": "images/stamp-02.png",
+      "left": 50.9766,
+      "top": 18.0392,
+      "width": 8.5286,
+      "height": 24.902
+    },
+    {
+      "id": 3,
+      "asset": "images/stamp-03.png",
+      "left": 61.0677,
+      "top": 16.8627,
+      "width": 8.5286,
+      "height": 24.902
+    },
+    {
+      "id": 4,
+      "asset": "images/stamp-04.png",
+      "left": 71.2891,
+      "top": 15.4902,
+      "width": 8.5938,
+      "height": 25.2941
+    },
+    {
+      "id": 5,
+      "asset": "images/stamp-05.png",
+      "left": 39.2578,
+      "top": 51.3725,
+      "width": 8.5938,
+      "height": 25.2941
+    },
+    {
+      "id": 6,
+      "asset": "images/stamp-06.png",
+      "left": 48.112,
+      "top": 50.7843,
+      "width": 8.2682,
+      "height": 25.2941
+    },
+    {
+      "id": 7,
+      "asset": "images/stamp-07.png",
+      "left": 56.7708,
+      "top": 49.8039,
+      "width": 8.3333,
+      "height": 25.098
+    },
+    {
+      "id": 8,
+      "asset": "images/stamp-08.png",
+      "left": 65.3646,
+      "top": 49.4118,
+      "width": 8.2682,
+      "height": 24.902
+    }
+  ],
+  "reward": {
+    "left": 73.89322916666666,
+    "top": 49.01960784313725,
+    "width": 8.463541666666668,
+    "height": 25.294117647058822
+  }
+}

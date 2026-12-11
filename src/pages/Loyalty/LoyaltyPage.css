@@ -1,0 +1,310 @@
+.ak-loyalty {
+  --ly-ivory: #f6eee3;
+  --ly-forest: #173820;
+  --ly-ink: #6f1e26;
+  --ly-gold: #ab8539;
+  --ly-text: #25251f;
+  --ly-muted: #4f4d46;
+  background: var(--ly-ivory);
+  color: var(--ly-text);
+  font-family: var(--ak-sans);
+  overflow-x: hidden;
+}
+
+.ak-loyalty__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+/* One continuous composition: heading + scene + floating panel */
+.ak-loyalty__stage {
+  position: relative;
+  width: 100%;
+  background: #efe6d8;
+  padding-bottom: 36px;
+}
+
+/* ---------- Heading strip (seamless into scene) ---------- */
+.ak-loyalty__heading {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  min-height: clamp(150px, 18vw, 210px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  text-align: center;
+  overflow: hidden;
+}
+
+.ak-loyalty__heading-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center bottom;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.ak-loyalty__heading-copy {
+  position: relative;
+  z-index: 1;
+  width: min(920px, calc(100% - 32px));
+  padding: clamp(28px, 4vw, 44px) 12px 10px;
+}
+
+.ak-loyalty__eyebrow {
+  margin: 0 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  font-family: var(--ak-serif);
+  font-size: clamp(11px, 1vw, 13px);
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--ly-forest);
+}
+
+.ak-loyalty__rule {
+  width: clamp(36px, 4vw, 56px);
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, var(--ly-gold), transparent);
+  opacity: 0.95;
+}
+
+.ak-loyalty__title {
+  margin: 0;
+  font-family: var(--ak-serif);
+  font-size: clamp(32px, 4.2vw, 48px);
+  font-weight: 700;
+  line-height: 1.08;
+  color: var(--ly-forest);
+  text-wrap: balance;
+}
+
+.ak-loyalty__tagline {
+  margin: 14px 0 0;
+  font-size: clamp(15px, 1.5vw, 18px);
+  line-height: 1.45;
+  color: var(--ly-muted);
+}
+
+/* ---------- Full-bleed booklet scene ---------- */
+.ak-loyalty__scene-wrap {
+  position: relative;
+  width: 100%;
+  margin: 0;
+  /* Soft blend from heading into scene */
+  margin-top: -1px;
+}
+
+.ak-loyalty__scene {
+  position: relative;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  overflow: hidden;
+  background: #e8dfd0;
+}
+
+.ak-loyalty__booklet {
+  width: 100%;
+  height: auto;
+  display: block;
+  object-fit: contain;
+  object-position: center center;
+  user-select: none;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.ak-loyalty__slot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.ak-loyalty__slot-ring {
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  border: 1.5px dotted rgba(90, 70, 55, 0.35);
+  box-sizing: border-box;
+}
+
+.ak-loyalty__slot.is-filled .ak-loyalty__slot-ring {
+  opacity: 0;
+}
+
+.ak-loyalty__stamp {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 3px 6px rgba(37, 37, 31, 0.2));
+  transform-origin: 50% 50%;
+}
+
+.ak-loyalty__slot.is-new .ak-loyalty__stamp {
+  animation: ak-loyalty-stamp-in 0.9s cubic-bezier(0.18, 0.9, 0.28, 1) both;
+}
+
+@keyframes ak-loyalty-stamp-in {
+  0% {
+    opacity: 0;
+    transform: scale(1.55) rotate(-14deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.94) rotate(3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ak-loyalty__slot.is-new .ak-loyalty__stamp {
+    animation: none;
+  }
+}
+
+/* ---------- Floating status panel (overlaps scene) ---------- */
+.ak-loyalty__panel {
+  position: relative;
+  z-index: 3;
+  width: min(1120px, calc(100% - 40px));
+  margin: -42px auto 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto;
+  gap: 12px 20px;
+  align-items: center;
+  padding: 18px 18px 18px 22px;
+  border-radius: 999px;
+  background: #fffcf6;
+  box-shadow:
+    0 18px 44px rgba(37, 37, 31, 0.14),
+    0 2px 0 rgba(255, 255, 255, 0.8) inset;
+}
+
+.ak-loyalty__panel-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ak-loyalty__panel-item img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.ak-loyalty__panel-item p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--ly-text);
+}
+
+.ak-loyalty__panel-item strong {
+  font-weight: 700;
+  color: var(--ly-forest);
+}
+
+.ak-loyalty__panel-actions {
+  justify-self: end;
+}
+
+.ak-loyalty__cta {
+  appearance: none;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: var(--ly-forest);
+  color: #fff8ee;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 12px 24px rgba(23, 56, 32, 0.24);
+  transition: filter 0.15s ease;
+}
+
+.ak-loyalty__cta:hover {
+  filter: brightness(1.06);
+}
+
+@media (max-width: 980px) {
+  .ak-loyalty__panel {
+    width: min(920px, calc(100% - 28px));
+    margin-top: -28px;
+    grid-template-columns: 1fr 1fr;
+    border-radius: 28px;
+    padding: 16px;
+  }
+
+  .ak-loyalty__panel-actions {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+
+  .ak-loyalty__cta {
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .ak-loyalty__heading {
+    min-height: 140px;
+    align-items: center;
+  }
+
+  .ak-loyalty__heading-copy {
+    padding-top: 24px;
+    padding-bottom: 6px;
+  }
+
+  .ak-loyalty__title {
+    font-size: 28px;
+  }
+
+  .ak-loyalty__tagline {
+    font-size: 14px;
+  }
+
+  .ak-loyalty__panel {
+    grid-template-columns: 1fr;
+    margin-top: -18px;
+    border-radius: 22px;
+    gap: 12px;
+  }
+
+  .ak-loyalty__panel-item p {
+    font-size: 14px;
+  }
+
+  .ak-loyalty__stage {
+    padding-bottom: 22px;
+  }
+}

@@ -1,0 +1,23 @@
+/* ABU KHARMA heritage shop tokens — burgundy / ivory collection */
+:root {
+  --ak-shop-burgundy: #791326;
+  --ak-shop-burgundy-dark: #54101c;
+  --ak-shop-ivory: #faf3e8;
+  --ak-shop-cream: #f5e9d9;
+  --ak-shop-brown: #3c2018;
+  --ak-shop-ink: #30241f;
+  --ak-shop-muted: #75645b;
+  --ak-shop-gold: #b88b45;
+  --ak-shop-line: #e5d5c1;
+  --ak-shop-white: #fffdf9;
+  --ak-shop-serif: 'Playfair Display', 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --ak-shop-sans: Inter, 'Source Sans 3', 'Open Sans', Arial, Helvetica, sans-serif;
+  --ak-shop-serif-ar: 'Cairo', 'IBM Plex Sans Arabic', sans-serif;
+  --ak-shop-sans-ar: 'IBM Plex Sans Arabic', Cairo, sans-serif;
+  --ak-shop-max: 1500px;
+
+  /* Back-compat aliases used by PDP / cart */
+  --ak-shop-green: var(--ak-shop-burgundy);
+  --ak-shop-green-dark: var(--ak-shop-burgundy-dark);
+  --ak-shop-paper: var(--ak-shop-cream);
+}

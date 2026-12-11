@@ -1,0 +1,190 @@
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import iconEmail from '@ak-login/icon-email.png'
+import iconGoogle from '@ak-login/icon-google.png'
+import AuthLayout, { MotifDivider } from './AuthLayout'
+import PasswordField from './components/PasswordField'
+import { useLanguage } from '../../i18n/LanguageContext'
+import { getAccountType, mockAuth } from '../../auth/mockAuth'
+import { isValidEmail } from '../../auth/validation'
+import { AuthService, GameService } from '../../services'
+
+function mapAuthError(code, t) {
+  if (code === 'INVALID_CREDENTIALS') return t.invalidCredentials
+  if (code === 'GOOGLE_NOT_CONFIGURED') return t.googleNotConfigured
+  return t.genericError
+}
+
+function resolveNextAfterLogin({ user, nextPath, pending, eligible }) {
+  const type = user?.accountType || getAccountType()
+
+  if (type === 'b2b') {
+    if (pending?.commercialCheckout) {
+      return { path: '/unternehmen/kasse', state: pending.commercialCheckout }
+    }
+    if (nextPath?.startsWith('/unternehmen')) return { path: nextPath }
+    return { path: '/unternehmen' }
+  }
+
+  if (pending?.checkout) {
+    return { path: '/bestellung', state: pending.checkout }
+  }
+  if (nextPath && nextPath !== '/unsere-geschichte') {
+    return { path: nextPath }
+  }
+
+  if (eligible?.ok) {
+    return { path: '/unsere-geschichte', state: { welcomeGameInvite: true } }
+  }
+  return { path: '/unsere-geschichte' }
+}
+
+function LoginPage() {
+  const { t, isRtl } = useLanguage()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const nextPath = typeof location.state?.next === 'string' ? location.state.next : null
+
+  useEffect(() => {
+    if (!location.state?.intent) return
+    AuthService.setPendingIntent({
+      next: nextPath || '/bestellung',
+      ...(location.state.intent || {}),
+    })
+  }, [location.state, nextPath])
+
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    const nextErrors = {}
+    if (!isValidEmail(email)) nextErrors.email = t.invalidEmail
+    if (!password) nextErrors.password = t.required
+    setFieldErrors(nextErrors)
+    if (Object.keys(nextErrors).length) return
+
+    setLoading(true)
+    setError('')
+    try {
+      const { user } = await mockAuth.signIn({ email, password, remember: true })
+      const pending = AuthService.peekPendingIntent()
+      const eligible =
+        user?.accountType === 'b2c' || getAccountType() === 'b2c'
+          ? await GameService.isEligibleToPlay()
+          : { ok: false }
+
+      if (eligible.ok && !pending?.checkout && (!nextPath || nextPath === '/unsere-geschichte')) {
+        try {
+          sessionStorage.removeItem('abu-kharma-game-invite-dismissed')
+        } catch {
+          // ignore
+        }
+      }
+
+      const dest = resolveNextAfterLogin({ user, nextPath, pending, eligible })
+      if (pending?.checkout || (nextPath && nextPath !== '/unsere-geschichte')) {
+        AuthService.consumePendingIntent()
+      }
+      navigate(dest.path, dest.state ? { state: dest.state } : undefined)
+    } catch (err) {
+      setError(mapAuthError(err.code, t))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleGoogle() {
+    setLoading(true)
+    setError('')
+    try {
+      await mockAuth.signInWithGoogle()
+    } catch (err) {
+      setError(mapAuthError(err.code, t))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <AuthLayout variant="split">
+      <section className="ak-auth-card" aria-labelledby="auth-login-title">
+        <div className="ak-auth-card__ornament">
+          <MotifDivider />
+        </div>
+
+        <header className="ak-auth-card__head">
+          <h1 id="auth-login-title" className="ak-auth-card__title">
+            {t.loginTitle}
+          </h1>
+          <p className="ak-auth-card__subtitle">{t.loginSubtitle}</p>
+        </header>
+
+        <form className="ak-auth-card__form" onSubmit={handleSubmit} noValidate>
+          <div className={`ak-auth-field has-leading-icon${fieldErrors.email ? ' has-error' : ''}`}>
+            <label htmlFor="login-email" className="ak-auth-field__label">
+              {t.email}
+            </label>
+            <div className="ak-auth-field__control">
+              <img src={iconEmail} alt="" className="ak-auth-field__leading" aria-hidden="true" />
+              <input
+                id="login-email"
+                type="email"
+                autoComplete="email"
+                className="ak-auth-field__input"
+                placeholder={t.emailPlaceholderShort || 'name@example.com'}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
+            {fieldErrors.email ? <p className="ak-auth-field__error">{fieldErrors.email}</p> : null}
+          </div>
+
+          <PasswordField
+            id="login-password"
+            label={t.password}
+            placeholder={t.passwordPlaceholderEnter || t.passwordPlaceholder}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            error={fieldErrors.password}
+            required={false}
+            showIcon={false}
+            leadingIcon
+          />
+
+          <div className="ak-auth-card__options ak-auth-card__options--end">
+            <Link to="/passwort-vergessen" className="ak-auth-card__link">
+              {t.forgotPassword}
+            </Link>
+          </div>
+
+          {error ? <div className="ak-auth-alert ak-auth-alert--error">{error}</div> : null}
+
+          <button type="submit" className="ak-auth-card__submit" disabled={loading}>
+            {loading ? t.loading : t.signIn}
+            {!loading ? <span aria-hidden="true">{isRtl ? '←' : '→'}</span> : null}
+          </button>
+        </form>
+
+        <div className="ak-auth-card__or">
+          <span>{t.authOr || 'or'}</span>
+        </div>
+
+        <button type="button" className="ak-auth-card__google" onClick={handleGoogle} disabled={loading}>
+          <img src={iconGoogle} alt="" aria-hidden="true" />
+          {t.googleSignIn}
+        </button>
+
+        <p className="ak-auth-card__footer">
+          {t.noAccountShort || t.noAccount}{' '}
+          <Link to="/registrieren/privat">{t.createAccount}</Link>
+        </p>
+      </section>
+    </AuthLayout>
+  )
+}
+
+export default LoginPage

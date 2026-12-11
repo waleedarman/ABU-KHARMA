@@ -1,0 +1,155 @@
+@import "tailwindcss";
+@import "./styles/design-tokens.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--ak-background);
+  color: var(--ak-text);
+  font-family: var(--ak-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Arabic site: replace Latin Georgia/Open Sans (no proper Arabic glyphs) */
+html[lang='ar'],
+html.is-rtl {
+  --ak-sans: var(--ak-sans-ar);
+  --ak-serif: var(--ak-serif-ar);
+  --ak-shop-sans: var(--ak-shop-sans-ar, var(--ak-sans-ar));
+  --ak-shop-serif: var(--ak-shop-serif-ar, var(--ak-serif-ar));
+  --b2b-sans: var(--ak-sans-ar);
+  --b2b-serif: var(--ak-serif-ar);
+}
+
+html[lang='ar'] body,
+html.is-rtl body {
+  font-family: var(--ak-sans-ar);
+  letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html[lang='ar'] h1,
+html[lang='ar'] h2,
+html[lang='ar'] h3,
+html.is-rtl h1,
+html.is-rtl h2,
+html.is-rtl h3 {
+  font-family: var(--ak-serif-ar);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+html.is-rtl .ak-admin,
+html[dir='rtl'] .ak-admin,
+.ak-admin[dir='rtl'],
+.ak-admin-login[dir='rtl'] {
+  --ad-font: 'Tajawal', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
+}
+
+html[dir='rtl'] .ak-navbar__lang-menu,
+html[dir='rtl'] .ak-navbar__menu,
+html[dir='rtl'] .ak-admin__dropdown,
+html[dir='rtl'] .ak-admin-menu__panel {
+  text-align: right;
+}
+
+html[dir='rtl'] .ak-admin-drawer {
+  right: auto;
+  left: 0;
+  border-left: 0;
+  border-right: 1px solid var(--ad-line-strong, #d7d0c2);
+  animation-name: ak-admin-slide-rtl;
+}
+
+@keyframes ak-admin-slide-rtl {
+  from {
+    transform: translateX(-12px);
+    opacity: 0.6;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+html[dir='rtl'] .ak-admin__dropdown {
+  right: auto;
+  left: 18px;
+}
+
+html[dir='rtl'] .ak-admin-menu__panel {
+  right: auto;
+  left: 0;
+}
+
+html[dir='rtl'] .ak-admin-metric::before,
+html[dir='rtl'] .ak-admin-stat::before {
+  inset: 0 0 0 auto;
+}
+
+html[dir='rtl'] .ak-admin__top-actions {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+html[dir='rtl'] .ak-admin__nav-chevron {
+  margin-left: 0;
+  margin-right: auto;
+  transform: scaleX(-1);
+}
+
+html[dir='rtl'] .ak-admin__nav-group.is-open .ak-admin__nav-chevron {
+  transform: scaleX(-1) rotate(90deg);
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+.ak-app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--ak-background);
+}
+
+.ak-app > main {
+  flex: 1;
+}
+
+.ak-placeholder {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 80px 24px;
+  text-align: center;
+}
+
+.ak-placeholder h1 {
+  font-family: var(--ak-serif);
+  color: var(--ak-heading);
+  font-size: 34px;
+  margin: 0 0 12px;
+}
+
+.ak-placeholder p {
+  margin: 0;
+  color: var(--ak-text);
+}
