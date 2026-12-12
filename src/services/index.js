@@ -15,6 +15,7 @@ export { CommercialLeadService, LEAD_STATUS, LEAD_STATUS_LABELS } from './Commer
 export { AIBusinessService } from './AIBusinessService'
 export { AdminAuth } from './AdminAuth'
 export { AdminService, getAdminSettings, getCatalogProduct } from './AdminService'
+export { ensureAdminDemoSeed, ADMIN_DEMO_SEED_VERSION } from './adminDemoSeed'
 export {
   COMMERCIAL_STATUS,
   COMMERCIAL_STATUS_LABELS,

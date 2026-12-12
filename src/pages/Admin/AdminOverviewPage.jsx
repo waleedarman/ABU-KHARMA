@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Boxes, ShoppingBag, Wallet } from 'lucide-react'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
-import { EmptyState, LoadingState, Metrics, PageHeader, Status, statusTone } from './AdminUi'
+import { EmptyState, LoadingState, Metrics, Modal, Status, statusTone } from './AdminUi'
 
 function AdminOverviewPage() {
   const { t, tf, formatEuro, formatDateTime } = useAdminI18n()
   const [data, setData] = useState(null)
   const [range, setRange] = useState('30')
+  const [selectedOrder, setSelectedOrder] = useState(null)
+  const [metricModal, setMetricModal] = useState(null)
+  const [chartTip, setChartTip] = useState(null)
 
   useEffect(() => {
     let alive = true
@@ -57,38 +60,95 @@ function AdminOverviewPage() {
     ]
   }, [data, t, tf])
 
-  const statusBreakdown = useMemo(() => {
-    if (!data?.recentOrders?.length) return []
-    const counts = {}
-    data.recentOrders.forEach((order) => {
-      const key = order.status || '—'
-      counts[key] = (counts[key] || 0) + 1
+  const chartPoints = useMemo(() => {
+    const days = data?.chart || []
+    const daysRange = Number(range) || 30
+
+    const labelDay = (iso) => {
+      const d = new Date(`${iso}T12:00:00`)
+      return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+    }
+
+    if (daysRange <= 7) {
+      return days.map((day) => ({
+        id: day.day,
+        label: labelDay(day.day),
+        tipLabel: labelDay(day.day),
+        b2c: day.b2c || 0,
+        b2b: day.b2b || 0,
+        total: (day.b2c || 0) + (day.b2b || 0),
+      }))
+    }
+
+    if (daysRange <= 30) {
+      const buckets = []
+      for (let i = 0; i < days.length; i += 7) {
+        const slice = days.slice(i, i + 7)
+        if (!slice.length) continue
+        const b2c = slice.reduce((s, d) => s + (d.b2c || 0), 0)
+        const b2b = slice.reduce((s, d) => s + (d.b2b || 0), 0)
+        const start = slice[0].day
+        const end = slice[slice.length - 1].day
+        buckets.push({
+          id: `${start}_${end}`,
+          label: labelDay(start),
+          tipLabel: `${labelDay(start)} – ${labelDay(end)}`,
+          b2c,
+          b2b,
+          total: b2c + b2b,
+        })
+      }
+      return buckets
+    }
+
+    const months = {}
+    days.forEach((day) => {
+      const key = day.day.slice(0, 7)
+      if (!months[key]) months[key] = { id: key, label: key.slice(5), tipLabel: key, b2c: 0, b2b: 0, total: 0 }
+      months[key].b2c += day.b2c || 0
+      months[key].b2b += day.b2b || 0
+      months[key].total = months[key].b2c + months[key].b2b
+      const d = new Date(`${day.day}T12:00:00`)
+      months[key].label = d.toLocaleDateString(undefined, { month: 'short' })
+      months[key].tipLabel = d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
     })
-    const total = data.recentOrders.length || 1
-    return Object.entries(counts)
-      .map(([status, count]) => ({ status, count, pct: Math.round((count / total) * 100) }))
-      .sort((a, b) => b.count - a.count)
-  }, [data])
+    return Object.values(months)
+  }, [data?.chart, range])
+
+  const bestPeriod = useMemo(() => {
+    if (!chartPoints.length) return null
+    return chartPoints.reduce((best, point) => {
+      if (!best || point.total > best.total) return point
+      return best
+    }, null)
+  }, [chartPoints])
 
   if (!data) {
     return <LoadingState title={t.adminDashLoading} description={t.adminDashLoadingHint} />
   }
 
-  const max = Math.max(1, ...data.chart.flatMap((d) => [d.b2c, d.b2b]))
+  const chartMax = Math.max(0, ...chartPoints.map((p) => p.total))
+  const hasChartValues = chartMax > 0
+  const max = hasChartValues ? chartMax : 1
+  const chartPlotH = 200
+  const formatAxis = (n) => {
+    if (n >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k`
+    return String(Math.round(n))
+  }
+  const stackHeight = (value) => {
+    if (!hasChartValues || !value) return 0
+    return Math.min(chartPlotH, Math.max(6, Math.round((value / max) * chartPlotH)))
+  }
 
   return (
-    <div>
-      <PageHeader
-        title={t.adminDashTitle}
-        description={t.adminDashLead}
-        actions={
-          <select value={range} onChange={(e) => setRange(e.target.value)} aria-label={t.adminRange30}>
-            <option value="7">{t.adminRange7}</option>
-            <option value="30">{t.adminRange30}</option>
-            <option value="90">{t.adminRange90}</option>
-          </select>
-        }
-      />
+    <div className="ak-admin-dash">
+      <div className="ak-admin__page-actions" style={{ marginBottom: 14, justifyContent: 'flex-end' }}>
+        <select value={range} onChange={(e) => setRange(e.target.value)} aria-label={t.adminRange30}>
+          <option value="7">{t.adminRange7}</option>
+          <option value="30">{t.adminRange30}</option>
+          <option value="90">{t.adminRange90}</option>
+        </select>
+      </div>
 
       <Metrics
         items={[
@@ -96,25 +156,25 @@ function AdminOverviewPage() {
             label: t.adminMetricRevenue,
             value: formatEuro(data.revenueTotal),
             hint: `${t.adminNavB2C} ${formatEuro(data.revenueB2C)} · ${t.adminNavB2B} ${formatEuro(data.revenueB2B)}`,
-            icon: <Wallet size={16} strokeWidth={1.75} aria-hidden="true" />,
+            onClick: () => setMetricModal('revenue'),
           },
           {
             label: t.adminMetricOrders,
             value: data.ordersTotal,
             hint: `${data.ordersB2C} ${t.adminNavB2C} · ${data.ordersB2B} ${t.adminNavB2B}`,
-            icon: <ShoppingBag size={16} strokeWidth={1.75} aria-hidden="true" />,
+            onClick: () => setMetricModal('orders'),
           },
           {
             label: t.adminMetricPendingB2B,
             value: data.pendingB2B,
             hint: t.adminHintPendingReview,
-            icon: <AlertTriangle size={16} strokeWidth={1.75} aria-hidden="true" />,
+            onClick: () => setMetricModal('pending'),
           },
           {
             label: t.adminMetricLowStock,
             value: data.lowStock.length,
             hint: tf('adminHintInventoryUnits', { n: data.inventoryUnits }),
-            icon: <Boxes size={16} strokeWidth={1.75} aria-hidden="true" />,
+            onClick: () => setMetricModal('stock'),
           },
         ]}
       />
@@ -128,23 +188,93 @@ function AdminOverviewPage() {
             </span>
           </div>
           <div className="ak-admin-surface__body">
-            {data.chart.length ? (
+            {chartPoints.length && hasChartValues ? (
               <>
-                <div className="ak-admin-chart" aria-hidden="true">
-                  {data.chart.map((day) => (
-                    <div
-                      key={day.day}
-                      className="ak-admin-chart__col"
-                      title={`${day.day}\nB2C ${formatEuro(day.b2c)}\nB2B ${formatEuro(day.b2b)}`}
-                    >
-                      <div className="ak-admin-chart__stack">
-                        <div className="ak-admin-chart__bar ak-admin-chart__bar--b2b" style={{ height: `${(day.b2b / max) * 78}%` }} />
-                        <div className="ak-admin-chart__bar ak-admin-chart__bar--b2c" style={{ height: `${(day.b2c / max) * 78}%` }} />
-                      </div>
-                      <span className="ak-admin-chart__label">{day.day.slice(5)}</span>
+                <div className="ak-admin-chart-wrap ak-admin-chart-wrap--bold">
+                  <div className="ak-admin-chart__y" aria-hidden="true">
+                    <span>€{formatAxis(max)}</span>
+                    <span>€{formatAxis(max / 2)}</span>
+                    <span>€0</span>
+                  </div>
+                  <div className="ak-admin-chart__frame" onMouseLeave={() => setChartTip(null)}>
+                    <div className="ak-admin-chart__grid" aria-hidden="true">
+                      <span />
+                      <span />
+                      <span />
+                      <span />
                     </div>
-                  ))}
+                    <div className="ak-admin-chart ak-admin-chart--bold">
+                      {chartPoints.map((point) => {
+                        const active = chartTip?.id === point.id
+                        const hB2c = stackHeight(point.b2c)
+                        const hB2b = stackHeight(point.b2b)
+                        return (
+                          <div
+                            key={point.id}
+                            className={`ak-admin-chart__col${active ? ' is-active' : ''}${chartTip && !active ? ' is-dim' : ''}`}
+                            onMouseEnter={(e) => {
+                              const rect = e.currentTarget.getBoundingClientRect()
+                              setChartTip({
+                                id: point.id,
+                                tipLabel: point.tipLabel,
+                                b2c: point.b2c,
+                                b2b: point.b2b,
+                                total: point.total,
+                                x: rect.left + rect.width / 2,
+                                y: rect.top,
+                              })
+                            }}
+                          >
+                            <strong className="ak-admin-chart__value">
+                              {point.total >= 1000
+                                ? `€${(point.total / 1000).toFixed(1)}k`
+                                : `€${Math.round(point.total)}`}
+                            </strong>
+                            <div className="ak-admin-chart__stack">
+                              <div
+                                className={`ak-admin-chart__seg ak-admin-chart__seg--b2c${!point.b2c ? ' is-empty' : ''}`}
+                                style={{ height: `${hB2c}px` }}
+                              />
+                              <div
+                                className={`ak-admin-chart__seg ak-admin-chart__seg--b2b${!point.b2b ? ' is-empty' : ''}`}
+                                style={{ height: `${hB2b}px` }}
+                              />
+                            </div>
+                            <span className="ak-admin-chart__label">{point.label}</span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
                 </div>
+                {chartTip
+                  ? createPortal(
+                      <div
+                        className="ak-admin-chart__tip"
+                        style={{ left: `${chartTip.x}px`, top: `${chartTip.y}px` }}
+                        role="status"
+                      >
+                        <strong>{chartTip.tipLabel}</strong>
+                        <div className="ak-admin-chart__tip-row">
+                          <span>
+                            <i className="b2c" /> {t.adminNavB2C}
+                          </span>
+                          <em>{formatEuro(chartTip.b2c)}</em>
+                        </div>
+                        <div className="ak-admin-chart__tip-row">
+                          <span>
+                            <i className="b2b" /> {t.adminNavB2B}
+                          </span>
+                          <em>{formatEuro(chartTip.b2b)}</em>
+                        </div>
+                        <div className="ak-admin-chart__tip-total">
+                          <span>{t.adminMetricRevenue}</span>
+                          <strong>{formatEuro(chartTip.total)}</strong>
+                        </div>
+                      </div>,
+                      document.body,
+                    )
+                  : null}
                 <div className="ak-admin-legend">
                   <span>
                     <i className="b2c" /> {t.adminNavB2C}
@@ -162,23 +292,26 @@ function AdminOverviewPage() {
 
         <section className="ak-admin-surface">
           <div className="ak-admin-surface__head">
-            <h2>{t.adminColStatus}</h2>
+            <h2>{t.adminBestRevenueTitle || 'أعلى إيراد'}</h2>
           </div>
           <div className="ak-admin-surface__body">
-            {statusBreakdown.length ? (
-              <div className="ak-admin-status-bars">
-                {statusBreakdown.map((row) => (
-                  <div key={row.status} className="ak-admin-status-bars__row">
-                    <span>{row.status}</span>
-                    <div className="ak-admin-status-bars__track">
-                      <div className="ak-admin-status-bars__fill" style={{ width: `${row.pct}%` }} />
-                    </div>
-                    <span>{row.count}</span>
+            {bestPeriod ? (
+              <div className="ak-admin-best">
+                <p className="ak-admin-best__date">{bestPeriod.tipLabel}</p>
+                <p className="ak-admin-best__total">{formatEuro(bestPeriod.total)}</p>
+                <dl className="ak-admin-best__rows">
+                  <div>
+                    <dt>{t.adminNavB2C}</dt>
+                    <dd>{formatEuro(bestPeriod.b2c)}</dd>
                   </div>
-                ))}
+                  <div>
+                    <dt>{t.adminNavB2B}</dt>
+                    <dd>{formatEuro(bestPeriod.b2b)}</dd>
+                  </div>
+                </dl>
               </div>
             ) : (
-              <EmptyState title={t.adminNoOrders} description={t.adminNoOrdersHint} />
+              <EmptyState title={t.adminNoChart} description={t.adminNoChartHint} />
             )}
           </div>
         </section>
@@ -190,41 +323,28 @@ function AdminOverviewPage() {
             <h2>{t.adminRecentOrders}</h2>
             <Link to="/admin/bestellungen">{t.adminAll}</Link>
           </div>
-          <div className="ak-admin-table-wrap" style={{ border: 0, borderRadius: 0, boxShadow: 'none' }}>
-            <table className="ak-admin-table">
-              <thead>
-                <tr>
-                  <th>{t.adminColReference}</th>
-                  <th>{t.adminColChannel}</th>
-                  <th>{t.adminColStatus}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.recentOrders.map((order) => (
-                  <tr key={order.id}>
-                    <td>
-                      <Link
-                        className="ak-admin-linkish"
-                        to={
-                          order.channel === 'b2b'
-                            ? `/admin/b2b-bestellungen?q=${order.id}`
-                            : `/admin/bestellungen?q=${order.id}`
-                        }
-                      >
-                        {order.id}
-                      </Link>
-                    </td>
-                    <td>{order.channel === 'b2b' ? t.adminNavB2B : t.adminNavB2C}</td>
-                    <td>
-                      <Status tone={statusTone(order.status)}>{order.status}</Status>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {!data.recentOrders.length ? (
+          <div className="ak-admin-order-list">
+            {data.recentOrders.length ? (
+              data.recentOrders.slice(0, 6).map((order) => (
+                <button
+                  key={order.id}
+                  type="button"
+                  className="ak-admin-order-card"
+                  onClick={() => setSelectedOrder(order)}
+                >
+                  <div>
+                    <strong>{order.id}</strong>
+                    <span style={{ display: 'block', marginTop: 4 }}>
+                      {order.channel === 'b2b' ? t.adminNavB2B : t.adminNavB2C}
+                      {order.createdAt ? ` · ${formatDateTime(order.createdAt)}` : ''}
+                    </span>
+                  </div>
+                  <Status tone={statusTone(order.status)}>{order.status}</Status>
+                </button>
+              ))
+            ) : (
               <EmptyState title={t.adminNoOrders} description={t.adminNoOrdersHint} />
-            ) : null}
+            )}
           </div>
         </section>
 
@@ -273,6 +393,118 @@ function AdminOverviewPage() {
           </section>
         </div>
       </div>
+
+      <Modal
+        open={Boolean(selectedOrder)}
+        title={selectedOrder?.id || t.adminRecentOrders}
+        subtitle={selectedOrder?.channel === 'b2b' ? t.adminNavB2B : t.adminNavB2C}
+        onClose={() => setSelectedOrder(null)}
+        footer={
+          <>
+            <button type="button" className="ak-admin-btn ak-admin-btn--ghost" onClick={() => setSelectedOrder(null)}>
+              {t.adminClose}
+            </button>
+            {selectedOrder ? (
+              <Link
+                className="ak-admin-btn ak-admin-btn--primary"
+                to={
+                  selectedOrder.channel === 'b2b'
+                    ? `/admin/b2b-bestellungen?q=${selectedOrder.id}`
+                    : `/admin/bestellungen?q=${selectedOrder.id}`
+                }
+                onClick={() => setSelectedOrder(null)}
+              >
+                {t.adminOpen || t.adminAll}
+              </Link>
+            ) : null}
+          </>
+        }
+      >
+        {selectedOrder ? (
+          <div className="ak-admin-modal__section">
+            <div>
+              <span className="ak-admin-list__meta">{t.adminColStatus}</span>
+              <div style={{ marginTop: 6 }}>
+                <Status tone={statusTone(selectedOrder.status)}>{selectedOrder.status}</Status>
+              </div>
+            </div>
+            {selectedOrder.createdAt ? (
+              <div>
+                <span className="ak-admin-list__meta">{t.adminColDate || 'Date'}</span>
+                <strong style={{ display: 'block', marginTop: 4 }}>{formatDateTime(selectedOrder.createdAt)}</strong>
+              </div>
+            ) : null}
+            {typeof selectedOrder.total === 'number' ? (
+              <div>
+                <span className="ak-admin-list__meta">{t.adminMetricRevenue}</span>
+                <strong style={{ display: 'block', marginTop: 4 }}>{formatEuro(selectedOrder.total)}</strong>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(metricModal)}
+        title={
+          metricModal === 'revenue'
+            ? t.adminMetricRevenue
+            : metricModal === 'orders'
+              ? t.adminMetricOrders
+              : metricModal === 'pending'
+                ? t.adminMetricPendingB2B
+                : t.adminMetricLowStock
+        }
+        onClose={() => setMetricModal(null)}
+        footer={
+          <button type="button" className="ak-admin-btn ak-admin-btn--primary" onClick={() => setMetricModal(null)}>
+            {t.adminClose}
+          </button>
+        }
+      >
+        <div className="ak-admin-modal__section">
+          {metricModal === 'revenue' ? (
+            <>
+              <strong style={{ fontSize: 28 }}>{formatEuro(data.revenueTotal)}</strong>
+              <span>
+                {t.adminNavB2C}: {formatEuro(data.revenueB2C)}
+              </span>
+              <span>
+                {t.adminNavB2B}: {formatEuro(data.revenueB2B)}
+              </span>
+            </>
+          ) : null}
+          {metricModal === 'orders' ? (
+            <>
+              <strong style={{ fontSize: 28 }}>{data.ordersTotal}</strong>
+              <span>
+                {t.adminNavB2C}: {data.ordersB2C}
+              </span>
+              <span>
+                {t.adminNavB2B}: {data.ordersB2B}
+              </span>
+            </>
+          ) : null}
+          {metricModal === 'pending' ? (
+            <>
+              <strong style={{ fontSize: 28 }}>{data.pendingB2B}</strong>
+              <span>{t.adminHintPendingReview}</span>
+              <Link to="/admin/b2b-bestellungen" onClick={() => setMetricModal(null)}>
+                {t.adminNavB2B}
+              </Link>
+            </>
+          ) : null}
+          {metricModal === 'stock' ? (
+            <>
+              <strong style={{ fontSize: 28 }}>{data.lowStock.length}</strong>
+              <span>{tf('adminHintInventoryUnits', { n: data.inventoryUnits })}</span>
+              <Link to="/admin/bestand" onClick={() => setMetricModal(null)}>
+                {t.adminNavInventory}
+              </Link>
+            </>
+          ) : null}
+        </div>
+      </Modal>
     </div>
   )
 }

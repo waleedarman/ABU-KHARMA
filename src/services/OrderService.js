@@ -84,7 +84,7 @@ export const OrderService = {
 
     const now = Date.now()
     const order = {
-      id: `order-${now}-${Math.random().toString(36).slice(2, 7)}`,
+      id: `ORD-${String((now % 9000) + 100).padStart(2, '0')}`,
       idempotencyKey: idempotencyKey || null,
       customerKey,
       createdAt: now,

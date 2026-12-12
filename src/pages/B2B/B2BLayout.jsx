@@ -1,5 +1,6 @@
 import { siteImages } from '@ak-site/site-assets.js'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { AnimatedOutlet } from '../../components/PageTransition'
 import { useEffect, useMemo, useRef, useState } from 'react'
 const logo = siteImages['/images/brand/logo-horizontal.png']
 import { useLanguage } from '../../i18n/LanguageContext'
@@ -233,7 +234,7 @@ function B2BLayout() {
           </div>
         </div>
       </header>
-      <Outlet />
+      <AnimatedOutlet />
     </div>
   )
 }

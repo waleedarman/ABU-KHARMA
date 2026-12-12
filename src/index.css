@@ -11,6 +11,17 @@ html {
   scroll-behavior: smooth;
 }
 
+.ak-page-transition {
+  min-height: 1px;
+  will-change: opacity, transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ak-page-transition {
+    will-change: auto;
+  }
+}
+
 html,
 body,
 #root {

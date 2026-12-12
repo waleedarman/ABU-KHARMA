@@ -1,5 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import gsap from 'gsap'
 import { useAdminI18n } from './useAdminI18n'
+
+function prefersReducedMotion() {
+  if (typeof window === 'undefined') return false
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
 
 /** @deprecated Prefer `formatEuro` from `useAdminI18n()` */
 export function euro(n) {
@@ -52,7 +59,7 @@ export function Drawer({ open, title, subtitle, onClose, children, footer, wide 
   }, [open, onClose])
 
   if (!open) return null
-  return (
+  return createPortal(
     <>
       <button type="button" className="ak-admin-drawer-scrim" aria-label={t.adminClose} onClick={onClose} />
       <aside
@@ -73,13 +80,292 @@ export function Drawer({ open, title, subtitle, onClose, children, footer, wide 
         <div className="ak-admin-drawer__body">{children}</div>
         {footer ? <div className="ak-admin-drawer__foot">{footer}</div> : null}
       </aside>
-    </>
+    </>,
+    document.body,
+  )
+}
+
+/** Centered modal with blurred backdrop + soft open/close motion. */
+export function Modal({ open, title, subtitle, onClose, children, footer, size = 'md' }) {
+  const { t } = useAdminI18n()
+  const [present, setPresent] = useState(open)
+  const [snapshot, setSnapshot] = useState({ title, subtitle, children, footer, size })
+  const rootRef = useRef(null)
+  const scrimRef = useRef(null)
+  const panelRef = useRef(null)
+  const tweenRef = useRef(null)
+
+  useEffect(() => {
+    if (open) {
+      setSnapshot({ title, subtitle, children, footer, size })
+      setPresent(true)
+    }
+  }, [open, title, subtitle, children, footer, size])
+
+  useLayoutEffect(() => {
+    if (!present) return undefined
+
+    const scrim = scrimRef.current
+    const panel = panelRef.current
+    if (!scrim || !panel) return undefined
+
+    tweenRef.current?.kill()
+
+    if (prefersReducedMotion()) {
+      if (open) {
+        gsap.set(scrim, { autoAlpha: 1 })
+        gsap.set(panel, { autoAlpha: 1, y: 0, scale: 1 })
+      } else {
+        setPresent(false)
+      }
+      return undefined
+    }
+
+    if (open) {
+      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } })
+      gsap.set(scrim, { autoAlpha: 0 })
+      gsap.set(panel, { autoAlpha: 0, y: 14, scale: 1 })
+      tl.to(scrim, { autoAlpha: 1, duration: 0.28 }, 0)
+      tl.to(panel, { autoAlpha: 1, y: 0, duration: 0.38 }, 0.03)
+      tweenRef.current = tl
+    } else {
+      // Fade only — no shrink (scale) so content doesn't look crushed on close
+      const tl = gsap.timeline({
+        defaults: { ease: 'power2.out' },
+        onComplete: () => setPresent(false),
+      })
+      tl.to(panel, { autoAlpha: 0, y: 8, duration: 0.2 }, 0)
+      tl.to(scrim, { autoAlpha: 0, duration: 0.24 }, 0)
+      tweenRef.current = tl
+    }
+
+    return () => {
+      tweenRef.current?.kill()
+    }
+  }, [open, present])
+
+  useEffect(() => {
+    if (!present) return undefined
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      // Nested notice/confirm owns Escape while visible
+      if (document.querySelector('.ak-admin-notice-root')) return
+      onClose?.()
+    }
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prev
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [present, onClose])
+
+  if (!present) return null
+
+  return createPortal(
+    <div ref={rootRef} className="ak-admin-modal-root" role="presentation">
+      <button
+        ref={scrimRef}
+        type="button"
+        className="ak-admin-modal-scrim"
+        aria-label={t.adminClose}
+        onClick={onClose}
+      />
+      <div
+        ref={panelRef}
+        className={`ak-admin-modal ak-admin-modal--${snapshot.size}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={snapshot.title}
+        dir="rtl"
+        lang="ar"
+      >
+        <div className="ak-admin-modal__head">
+          <div>
+            <h2>{snapshot.title}</h2>
+            {snapshot.subtitle ? <p>{snapshot.subtitle}</p> : null}
+          </div>
+          <button type="button" className="ak-admin-modal__close" aria-label={t.adminClose} onClick={onClose}>
+            ×
+          </button>
+        </div>
+        <div className="ak-admin-modal__body">{snapshot.children}</div>
+        {snapshot.footer ? <div className="ak-admin-modal__foot">{snapshot.footer}</div> : null}
+      </div>
+    </div>,
+    document.body,
   )
 }
 
 export function Flash({ children }) {
   if (!children) return null
   return <p className="ak-admin-flash">{children}</p>
+}
+
+/** Compact confirmation / feedback dialog above other modals. */
+export function NoticeModal({
+  open,
+  message,
+  error = false,
+  title,
+  onClose,
+  confirmLabel,
+  onConfirm,
+  cancelLabel,
+  danger = false,
+  busy = false,
+}) {
+  const { t } = useAdminI18n()
+  const [present, setPresent] = useState(open)
+  const [snapshot, setSnapshot] = useState({
+    title,
+    message,
+    error,
+    danger,
+    confirmLabel,
+    cancelLabel,
+    isConfirm: typeof onConfirm === 'function',
+  })
+  const scrimRef = useRef(null)
+  const panelRef = useRef(null)
+  const tweenRef = useRef(null)
+  const onConfirmRef = useRef(onConfirm)
+  const onCloseRef = useRef(onClose)
+  const closingGuardRef = useRef(false)
+
+  onConfirmRef.current = onConfirm
+  onCloseRef.current = onClose
+
+  useEffect(() => {
+    if (!open) return
+    setSnapshot({
+      title,
+      message,
+      error,
+      danger,
+      confirmLabel,
+      cancelLabel,
+      isConfirm: typeof onConfirm === 'function',
+    })
+    setPresent(true)
+    closingGuardRef.current = false
+  }, [open, title, message, error, danger, confirmLabel, cancelLabel, onConfirm])
+
+  useLayoutEffect(() => {
+    if (!present) return undefined
+    const scrim = scrimRef.current
+    const panel = panelRef.current
+    if (!scrim || !panel) return undefined
+    tweenRef.current?.kill()
+
+    if (prefersReducedMotion()) {
+      if (open) {
+        gsap.set(scrim, { autoAlpha: 1 })
+        gsap.set(panel, { autoAlpha: 1, y: 0 })
+      } else {
+        setPresent(false)
+      }
+      return undefined
+    }
+
+    if (open) {
+      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } })
+      gsap.set(scrim, { autoAlpha: 0 })
+      gsap.set(panel, { autoAlpha: 0, y: 8 })
+      tl.to(scrim, { autoAlpha: 1, duration: 0.18 }, 0)
+      tl.to(panel, { autoAlpha: 1, y: 0, duration: 0.24 }, 0.02)
+      tweenRef.current = tl
+    } else {
+      const tl = gsap.timeline({
+        defaults: { ease: 'power2.out' },
+        onComplete: () => setPresent(false),
+      })
+      // Fade only — keep content stable, no content swap mid-close
+      tl.to(panel, { autoAlpha: 0, duration: 0.14 }, 0)
+      tl.to(scrim, { autoAlpha: 0, duration: 0.16 }, 0)
+      tweenRef.current = tl
+    }
+
+    return () => tweenRef.current?.kill()
+  }, [open, present])
+
+  useEffect(() => {
+    if (!present) return undefined
+    const onKey = (e) => {
+      if (e.key !== 'Escape' || busy || !open) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      onCloseRef.current?.()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [present, open, busy])
+
+  function requestClose(e) {
+    if (busy || closingGuardRef.current) return
+    closingGuardRef.current = true
+    e?.stopPropagation?.()
+    onCloseRef.current?.()
+    // Block accidental click-through onto the parent modal scrim
+    window.setTimeout(() => {
+      closingGuardRef.current = false
+    }, 280)
+  }
+
+  if (!present || (!snapshot.message && !snapshot.title)) return null
+
+  return createPortal(
+    <div
+      className={`ak-admin-notice-root${snapshot.isConfirm ? ' is-nested' : ''}`}
+      role="presentation"
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      <button
+        ref={scrimRef}
+        type="button"
+        className="ak-admin-notice-scrim"
+        aria-label={t.adminClose}
+        onClick={requestClose}
+        disabled={busy}
+      />
+      <div
+        ref={panelRef}
+        className={`ak-admin-notice${snapshot.error || snapshot.danger ? ' is-error' : ''}${snapshot.isConfirm ? ' is-confirm' : ''}`}
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={snapshot.title || snapshot.message}
+      >
+        {snapshot.title ? <h3 className="ak-admin-notice__title">{snapshot.title}</h3> : null}
+        {snapshot.message ? <p className="ak-admin-notice__text">{snapshot.message}</p> : null}
+        {snapshot.isConfirm ? (
+          <div className="ak-admin-notice__actions">
+            <button
+              type="button"
+              className="ak-admin-notice__btn ak-admin-notice__btn--ghost"
+              onClick={requestClose}
+              disabled={busy}
+            >
+              {snapshot.cancelLabel || t.adminCancel || t.adminClose}
+            </button>
+            <button
+              type="button"
+              className={`ak-admin-notice__btn${snapshot.danger ? ' ak-admin-notice__btn--danger' : ' ak-admin-notice__btn--solid'}`}
+              onClick={() => onConfirmRef.current?.()}
+              disabled={busy}
+            >
+              {snapshot.confirmLabel || t.adminConfirm}
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="ak-admin-notice__btn" onClick={requestClose}>
+            {t.adminGotIt || t.adminClose}
+          </button>
+        )}
+      </div>
+    </div>,
+    document.body,
+  )
 }
 
 export function EmptyState({ title, description }) {
@@ -114,14 +400,28 @@ export function LoadingState({ title, description }) {
 export function Metrics({ items }) {
   return (
     <div className="ak-admin-metrics">
-      {items.map((item) => (
-        <div key={item.label} className="ak-admin-metric">
-          {item.icon ? <div className="ak-admin-metric__icon">{item.icon}</div> : null}
-          <span>{item.label}</span>
-          <strong>{item.value}</strong>
-          {item.hint ? <em>{item.hint}</em> : null}
-        </div>
-      ))}
+      {items.map((item) => {
+        const className = `ak-admin-metric${item.accent ? ` ak-admin-metric--${item.accent}` : ''}${item.onClick ? ' is-clickable' : ''}`
+        const body = (
+          <div className="ak-admin-metric__copy">
+            <span>{item.label}</span>
+            <strong>{item.value}</strong>
+            {item.hint ? <em>{item.hint}</em> : null}
+          </div>
+        )
+        if (item.onClick) {
+          return (
+            <button key={item.label} type="button" className={className} onClick={item.onClick}>
+              {body}
+            </button>
+          )
+        }
+        return (
+          <div key={item.label} className={className}>
+            {body}
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -288,7 +588,7 @@ export function DataTable({
               {columns.map((col) => (
                 <th
                   key={col.key}
-                  className={col.align === 'right' ? 'is-right' : undefined}
+                  className={[col.align === 'right' ? 'is-right' : '', col.className || ''].filter(Boolean).join(' ') || undefined}
                   style={col.width ? { width: col.width } : undefined}
                   aria-sort={col.sortable ? (sort.key === col.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}
                 >
@@ -322,7 +622,10 @@ export function DataTable({
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
                 >
                   {columns.map((col) => (
-                    <td key={col.key} className={col.align === 'right' ? 'is-right' : undefined}>
+                    <td
+                      key={col.key}
+                      className={[col.align === 'right' ? 'is-right' : '', col.className || ''].filter(Boolean).join(' ') || undefined}
+                    >
                       {col.render ? col.render(row) : row[col.key]}
                     </td>
                   ))}

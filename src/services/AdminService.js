@@ -3,7 +3,7 @@
  * Aggregates B2C/B2B data from mockDb + mockAuth. Ready for Supabase swap.
  */
 
-import { PRODUCTS, PRODUCT_SIZES } from '../data/products'
+import { PRODUCTS, PRODUCT_SIZES, getSizesForProduct } from '../data/products'
 import { AdminAuth } from './AdminAuth'
 import { CommercialOrderService } from './CommercialOrderService'
 import { GameService } from './GameService'
@@ -102,11 +102,34 @@ export function getAdminSettings() {
   return db.adminSettings
 }
 
+function formatEuroPrice(value) {
+  return `${Number(value).toFixed(2).replace('.', ',')} €`
+}
+
 export function getCatalogProduct(id) {
   const base = PRODUCTS.find((p) => p.id === id)
   if (!base) return null
   const override = getDb().productCatalog?.[id] || {}
-  return { ...base, ...override, sizes: PRODUCT_SIZES.map((s) => ({ ...s, ...(override.sizes?.[s.id] || {}) })) }
+  const sizes = getSizesForProduct(base).map((size) => {
+    const sizeOverride = override.sizes?.[size.id] || {}
+    const priceValue =
+      sizeOverride.priceValue != null ? Number(sizeOverride.priceValue) : Number(size.priceValue)
+    return {
+      ...size,
+      ...sizeOverride,
+      priceValue,
+      price: sizeOverride.price || (Number.isFinite(priceValue) ? formatEuroPrice(priceValue) : size.price),
+    }
+  })
+  const priceValues = sizes.map((s) => Number(s.priceValue)).filter((n) => Number.isFinite(n))
+  const minPrice = priceValues.length ? Math.min(...priceValues) : Number(base.priceValue) || 0
+  return {
+    ...base,
+    ...override,
+    sizes,
+    priceValue: override.priceValue != null ? Number(override.priceValue) : minPrice,
+    priceFrom: override.priceFrom || formatEuroPrice(minPrice),
+  }
 }
 
 export const AdminService = {
@@ -192,14 +215,31 @@ export const AdminService = {
       }
     }
 
+    const endMs = to ? Number(to) : Date.now()
+    const startMs = from ? Number(from) : endMs - 13 * 86400000
     const dayBuckets = {}
-    ;[...b2c, ...b2b].forEach((order) => {
+    const cursor = new Date(startMs)
+    cursor.setHours(0, 0, 0, 0)
+    const endDay = new Date(endMs)
+    endDay.setHours(0, 0, 0, 0)
+    while (cursor <= endDay) {
+      const day = cursor.toISOString().slice(0, 10)
+      dayBuckets[day] = { day, b2c: 0, b2b: 0 }
+      cursor.setDate(cursor.getDate() + 1)
+    }
+    b2c.forEach((order) => {
+      if (order.status === ORDER_STATUS.CANCELLED) return
       const day = new Date(order.createdAt).toISOString().slice(0, 10)
       if (!dayBuckets[day]) dayBuckets[day] = { day, b2c: 0, b2b: 0 }
-      if (order.customerKey) dayBuckets[day].b2c += Number(order.totalValue || 0)
-      else dayBuckets[day].b2b += Number(order.totalCents || 0) / 100
+      dayBuckets[day].b2c += Number(order.totalValue || 0)
     })
-    const chart = Object.values(dayBuckets).sort((a, b) => a.day.localeCompare(b.day)).slice(-14)
+    b2b.forEach((order) => {
+      if (order.status === COMMERCIAL_STATUS.CANCELLED || order.status === COMMERCIAL_STATUS.REJECTED) return
+      const day = new Date(order.createdAt).toISOString().slice(0, 10)
+      if (!dayBuckets[day]) dayBuckets[day] = { day, b2c: 0, b2b: 0 }
+      dayBuckets[day].b2b += Number(order.totalCents || 0) / 100
+    })
+    const chart = Object.values(dayBuckets).sort((a, b) => a.day.localeCompare(b.day)).slice(-30)
 
     const unpaidB2B = b2b.filter((o) => o.confirmedByAdmin && o.estimateOnly === false && !o.invoicePaid).length
 
@@ -496,7 +536,32 @@ export const AdminService = {
     updateDb((db) => {
       ensureAdminShape(db)
       const prev = db.productCatalog[productId] || {}
-      db.productCatalog[productId] = { ...prev, ...patch, updatedAt: Date.now() }
+      const { sizes: sizePatch, ...rest } = patch || {}
+      const nextSizes = { ...(prev.sizes || {}) }
+      if (sizePatch && typeof sizePatch === 'object') {
+        Object.entries(sizePatch).forEach(([sizeId, sizeData]) => {
+          const prevSize = nextSizes[sizeId] || {}
+          const priceValue = sizeData?.priceValue != null ? Number(sizeData.priceValue) : prevSize.priceValue
+          nextSizes[sizeId] = {
+            ...prevSize,
+            ...sizeData,
+            priceValue,
+            price: Number.isFinite(priceValue) ? formatEuroPrice(priceValue) : sizeData?.price || prevSize.price,
+          }
+        })
+      }
+      const priceValues = Object.values(nextSizes)
+        .map((s) => Number(s?.priceValue))
+        .filter((n) => Number.isFinite(n))
+      const minPrice = priceValues.length ? Math.min(...priceValues) : Number(rest.priceValue ?? prev.priceValue) || 0
+      db.productCatalog[productId] = {
+        ...prev,
+        ...rest,
+        sizes: nextSizes,
+        priceValue: minPrice,
+        priceFrom: formatEuroPrice(minPrice),
+        updatedAt: Date.now(),
+      }
       product = getCatalogProduct(productId)
       logActivity(db, { type: 'product', message: `Produkt aktualisiert: ${productId}` })
       return db
@@ -509,7 +574,7 @@ export const AdminService = {
     const threshold = getAdminSettings().lowStockThreshold || 15
     const rows = []
     for (const product of PRODUCTS) {
-      for (const size of PRODUCT_SIZES) {
+      for (const size of getSizesForProduct(product)) {
         const available = await InventoryService.getStock(product.id, size.id)
         rows.push({
           productId: product.id,
@@ -695,7 +760,7 @@ export const AdminService = {
     if (!order) return { ok: false, reason: 'not-found' }
     if (!order.confirmedByAdmin) return { ok: false, reason: 'not-confirmed' }
     const contract = {
-      id: `ctr-${Date.now()}`,
+      id: `CTR-${String(Date.now()).slice(-4)}`,
       commercialOrderId: orderId,
       businessKey: order.businessKey,
       companyName: order.companyName,
@@ -847,57 +912,19 @@ export const AdminService = {
     }
   },
 
-  /* ---------- AI Intelligence (mock) ---------- */
+  /* ---------- AI Intelligence (overview for admin AI page) ---------- */
   async getIntelligence() {
     const overview = await this.getOverview()
-    const insights = [
-      {
-        id: 'trend',
-        title: 'Verkaufstrend (Demo)',
-        text: `In den letzten Perioden liegen B2C bei ca. ${overview.revenueB2C.toFixed(0)} € und B2B bei ca. ${overview.revenueB2B.toFixed(0)} €. Dies ist eine Simulationsauswertung.`,
-      },
-      {
-        id: 'demand',
-        title: 'Geschätzte Nachfrage (Demo)',
-        text: `Meistverkauft: ${overview.bestVariant} / ${overview.bestSize} ml. Keine verifizierte Prognose.`,
-      },
-      {
-        id: 'stock',
-        title: 'Bestandsrisiko (Demo)',
-        text:
-          overview.lowStock.length > 0
-            ? `${overview.lowStock.length} SKUs unter Schwellenwert — Nachschub im deutschen Einzelhandelslager prüfen.`
-            : 'Keine kritischen Bestände unter dem Demo-Schwellenwert.',
-      },
-      {
-        id: 'b2b',
-        title: 'B2B-Nachfrage (Demo)',
-        text: `${overview.pendingB2B} kommerzielle Aufträge warten auf Prüfung. Keine automatische Lagerentnahme.`,
-      },
-      {
-        id: 'loyalty',
-        title: 'Treueprogramm (Demo)',
-        text: 'Stempel nur nach zugestellten Bestellungen. Doppelgutschriften werden serverseitig vorbereitet.',
-      },
-    ]
-    return { overview, insights, disclaimer: 'Mock-KI-Einsichten — keine validierten Vorhersagen.' }
+    return { overview }
   },
 
-  async askIntelligence(question) {
-    await new Promise((r) => setTimeout(r, 400))
-    const overview = await this.getOverview()
-    const q = String(question || '').toLowerCase()
-    let answer =
-      `Demo-Antwort: Aktuell ${overview.ordersTotal} Bestellungen, Umsatz ca. ${overview.revenueTotal.toFixed(0)} €. ` +
-      'Dies ist eine simulierte Admin-Auskunft ohne Live-Modell.'
-    if (q.includes('bestand') || q.includes('stock')) {
-      answer = `Demo: ${overview.lowStock.length} niedrige Bestände. Schwellenwert ${getAdminSettings().lowStockThreshold}.`
-    } else if (q.includes('b2b')) {
-      answer = `Demo: ${overview.pendingB2B} offene B2B-Prüfungen. Keine automatische Bestätigung.`
-    } else if (q.includes('treue') || q.includes('loyalty')) {
-      answer = 'Demo: Stempel nur nach Zustellung; 5er-Rabatt und 8/9-Flaschen-Logik laut Admin-Konfiguration.'
+  /** @deprecated Admin AI uses getGroqReply (mode: admin) on the client */
+  async askIntelligence() {
+    return {
+      ok: false,
+      answer: 'استخدم مساعد الإدارة عبر Groq.',
+      disclaimer: 'Deprecated — frontend Groq chat.',
     }
-    return { ok: true, answer, disclaimer: 'Simulierte KI — nicht verifiziert.' }
   },
 
   STATUS: { ORDER_STATUS, ORDER_STATUS_LABELS, COMMERCIAL_STATUS, COMMERCIAL_STATUS_LABELS },

@@ -1,6 +1,7 @@
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
+import { AnimatedOutlet, PageTransition } from './components/PageTransition'
 import UnsereGeschichte from './pages/UnsereGeschichte/UnsereGeschichte'
 import KontoAuswaehlen from './pages/KontoAuswaehlen/KontoAuswaehlen'
 import LoginPage from './pages/Auth/LoginPage'
@@ -52,7 +53,7 @@ function MainLayout() {
   return (
     <div className="ak-app">
       <Navbar />
-      <Outlet />
+      <AnimatedOutlet />
       <Footer />
     </div>
   )
@@ -62,7 +63,7 @@ function NavbarOnlyLayout() {
   return (
     <div className="ak-app">
       <Navbar />
-      <Outlet />
+      <AnimatedOutlet />
     </div>
   )
 }
@@ -76,12 +77,40 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/willkommensspiel" element={<WelcomeGameApp />} />
-        <Route path="/demo-b2b" element={<DemoB2BLogin />} />
-        <Route path="/demo-admin" element={<DemoAdminLogin />} />
+        <Route
+          path="/willkommensspiel"
+          element={
+            <PageTransition>
+              <WelcomeGameApp />
+            </PageTransition>
+          }
+        />
+        <Route
+          path="/demo-b2b"
+          element={
+            <PageTransition>
+              <DemoB2BLogin />
+            </PageTransition>
+          }
+        />
+        <Route
+          path="/demo-admin"
+          element={
+            <PageTransition>
+              <DemoAdminLogin />
+            </PageTransition>
+          }
+        />
         <Route path="/onboarding-unternehmen" element={<Navigate to="/unternehmen" replace />} />
 
-        <Route path="/admin/anmelden" element={<AdminLoginPage />} />
+        <Route
+          path="/admin/anmelden"
+          element={
+            <PageTransition>
+              <AdminLoginPage />
+            </PageTransition>
+          }
+        />
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminOverviewPage />} />
           <Route path="bestellungen" element={<AdminB2COrdersPage />} />

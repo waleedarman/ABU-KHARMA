@@ -1,19 +1,50 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
-import { DataTable, EmptyState, Flash, PageHeader, Tabs } from './AdminUi'
+import { DataTable, LoadingState, Modal, Status } from './AdminUi'
+
+function nameFromEmail(email) {
+  const local = String(email || '').split('@')[0]
+  if (!local) return ''
+  return local
+    .replace(/[._+-]+/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
+}
+
+function memberName(row) {
+  const name = `${row.firstName || ''} ${row.lastName || ''}`.trim()
+  return name || nameFromEmail(row.email) || row.email || '—'
+}
+
+function memberInitials(row) {
+  const name = memberName(row)
+  const parts = name.split(/\s+/).filter(Boolean)
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+  return name.slice(0, 2).toUpperCase()
+}
+
+function hasReward(row) {
+  return Boolean(row.loyalty?.rewards?.discountUnlocked || row.loyalty?.rewards?.freeBottleAvailable)
+}
 
 function AdminLoyaltyPage() {
-  const { t } = useAdminI18n()
+  const { t, tf, formatEuro } = useAdminI18n()
   const [data, setData] = useState(null)
-  const [form, setForm] = useState({})
-  const [message, setMessage] = useState('')
-  const [tab, setTab] = useState('members')
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState('')
+  const [selected, setSelected] = useState(null)
 
   async function load() {
     const next = await AdminService.getLoyaltyAdmin()
     setData(next)
-    setForm({ ...next.config })
+    if (selected) {
+      const refreshed = next.customers.find((c) => c.email === selected.email)
+      setSelected(refreshed || null)
+    }
   }
 
   useEffect(() => {
@@ -21,134 +52,240 @@ function AdminLoyaltyPage() {
     return AdminService.subscribe(() => load())
   }, [])
 
-  async function save() {
-    await AdminService.updateLoyaltyConfig({
-      freeBottleMilestone: Number(form.freeBottleMilestone) || 8,
-      discountMilestone: Number(form.discountMilestone) || 5,
-      discountRewardPercent: Number(form.discountRewardPercent) || 10,
-      minQualifyingValue: Number(form.minQualifyingValue) || 7.9,
-      freeBottleSizeId: form.freeBottleSizeId || '250',
+  const milestone = Number(data?.config?.freeBottleMilestone || 8)
+  const discountAt = Number(data?.config?.discountMilestone || 5)
+
+  const filterTabs = useMemo(() => {
+    const list = data?.customers || []
+    return [
+      { id: 'all', label: t.adminMembers, count: list.length },
+      {
+        id: 'rewards',
+        label: t.adminWithRewards,
+        count: list.filter((c) => hasReward(c)).length,
+      },
+    ]
+  }, [data, t.adminMembers, t.adminWithRewards])
+
+  const rows = useMemo(() => {
+    const list = data?.customers || []
+    const term = query.trim().toLowerCase()
+    return list.filter((row) => {
+      if (filter === 'rewards' && !hasReward(row)) return false
+      if (!term) return true
+      const hay = `${memberName(row)} ${row.email || ''}`.toLowerCase()
+      return hay.includes(term)
     })
-    setMessage(t.adminLoyaltySaved)
-    load()
-  }
+  }, [data, query, filter])
 
-  if (!data) {
-    return (
-      <div className="ak-admin-surface">
-        <EmptyState title={t.loading} description="" />
-      </div>
-    )
-  }
-
-  return (
-    <div>
-      <PageHeader
-        title={t.adminLoyaltyTitle}
-        description={t.adminLoyaltyLead}
-        actions={
-          tab === 'rules' ? (
-            <button type="button" className="ak-admin-btn ak-admin-btn--primary" onClick={save}>
-              {t.save}
-            </button>
-          ) : null
-        }
-      />
-
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { id: 'members', label: t.adminMembers, count: data.customers.length },
-          { id: 'rules', label: t.adminRules },
-        ]}
-      />
-      <Flash>{message}</Flash>
-
-      {tab === 'members' ? (
-        <DataTable
-          columns={[
-            { key: 'email', label: t.adminColCustomer, sortable: true },
-            {
-              key: 'stamps',
-              label: t.adminColStamps,
-              sortable: true,
-              sortValue: (c) => c.loyalty?.stamps || 0,
-              render: (c) => c.loyalty?.stamps || 0,
-            },
-            {
-              key: 'rewards',
-              label: t.adminColRewards,
-              render: (c) =>
-                [
-                  c.loyalty?.rewards?.discountUnlocked ? t.adminRewardDiscount : null,
-                  c.loyalty?.rewards?.freeBottleAvailable ? t.adminRewardBottle : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ') || '—',
-            },
-          ]}
-          rows={data.customers}
-          searchable
-          searchKeys={['email']}
-          searchPlaceholder={t.search}
-          rowKey={(c) => c.email}
-          pageSize={10}
-          emptyTitle={t.adminEmptyLoyalty}
-          emptyDescription={t.adminEmptyLoyaltyHint}
-        />
-      ) : (
-        <section className="ak-admin-surface" style={{ maxWidth: 480 }}>
-          <div className="ak-admin-surface__body">
-            <div className="ak-admin-form">
-              <div className="ak-admin-field">
-                <label>{t.adminFreeBottleMilestone}</label>
-                <input
-                  type="number"
-                  value={form.freeBottleMilestone}
-                  onChange={(e) => setForm({ ...form, freeBottleMilestone: e.target.value })}
-                />
-              </div>
-              <div className="ak-admin-field">
-                <label>{t.adminDiscountMilestone}</label>
-                <input
-                  type="number"
-                  value={form.discountMilestone}
-                  onChange={(e) => setForm({ ...form, discountMilestone: e.target.value })}
-                />
-              </div>
-              <div className="ak-admin-field">
-                <label>{t.adminDiscountPercent}</label>
-                <input
-                  type="number"
-                  value={form.discountRewardPercent}
-                  onChange={(e) => setForm({ ...form, discountRewardPercent: e.target.value })}
-                />
-              </div>
-              <div className="ak-admin-field">
-                <label>{t.adminMinOrder}</label>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={form.minQualifyingValue}
-                  onChange={(e) => setForm({ ...form, minQualifyingValue: e.target.value })}
-                />
-              </div>
-              <div className="ak-admin-field">
-                <label>{t.adminFreeBottleSize}</label>
-                <select
-                  value={form.freeBottleSizeId}
-                  onChange={(e) => setForm({ ...form, freeBottleSizeId: e.target.value })}
-                >
-                  <option value="100">100</option>
-                  <option value="250">250</option>
-                  <option value="500">500</option>
-                </select>
-              </div>
+  const columns = [
+    {
+      key: 'name',
+      label: t.adminColCustomer,
+      sortable: true,
+      width: '44%',
+      sortValue: (c) => memberName(c),
+      render: (c) => <span className="ak-admin-linkish">{memberName(c)}</span>,
+    },
+    {
+      key: 'stamps',
+      label: t.adminColStamps,
+      sortable: true,
+      width: '30%',
+      className: 'is-stamps',
+      sortValue: (c) => c.loyalty?.stamps || 0,
+      render: (c) => {
+        const stamps = Number(c.loyalty?.stamps || 0)
+        const total = Math.max(milestone, 1)
+        const pct = Math.min(100, Math.round((stamps / total) * 100))
+        return (
+          <div className="ak-admin-loyalty-progress">
+            <div className="ak-admin-loyalty-progress__meta">
+              <em>{tf('adminStampProgress', { n: stamps, total })}</em>
+            </div>
+            <div className="ak-admin-loyalty-progress__bar" aria-hidden="true">
+              <div className="ak-admin-loyalty-progress__fill" style={{ width: `${pct}%` }} />
             </div>
           </div>
-        </section>
-      )}
+        )
+      },
+    },
+    {
+      key: 'rewards',
+      label: t.adminColRewards,
+      width: '14%',
+      align: 'right',
+      render: (c) => {
+        const chips = []
+        if (c.loyalty?.rewards?.discountUnlocked) chips.push(t.adminRewardDiscount)
+        if (c.loyalty?.rewards?.freeBottleAvailable) chips.push(t.adminRewardBottle)
+        if (!chips.length) return <span className="ak-admin-table__meta">{t.adminNoRewardYet}</span>
+        return (
+          <div className="ak-admin-customer-modal__chips" style={{ justifyContent: 'flex-end' }}>
+            {chips.map((label) => (
+              <span key={label} className="ak-admin-customer-modal__chip is-ok">
+                {label}
+              </span>
+            ))}
+          </div>
+        )
+      },
+    },
+  ]
+
+  if (!data) {
+    return <LoadingState title={t.loading} />
+  }
+
+  const selectedStamps = Number(selected?.loyalty?.stamps || 0)
+  const selectedPct = Math.min(100, Math.round((selectedStamps / Math.max(milestone, 1)) * 100))
+
+  return (
+    <div className="ak-admin-orders">
+      <div className="ak-admin-page-toolbar">
+        <Link className="ak-admin-btn ak-admin-btn--ghost" to="/admin/einstellungen?section=loyalty">
+          {t.adminEditLoyaltyRules || t.adminRules}
+        </Link>
+      </div>
+
+      <section className="ak-admin-filterdeck" aria-label={t.adminLoyaltyTitle}>
+        <div className="ak-admin-filterdeck__bar">
+          <label className="ak-admin-filterdeck__field ak-admin-filterdeck__field--search">
+            <span className="ak-admin-filterdeck__label">{t.adminFilterSearch}</span>
+            <div className="ak-admin-filterdeck__search">
+              <span className="ak-admin-filterdeck__search-icon" aria-hidden="true">
+                ⌕
+              </span>
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t.adminSearchLoyalty}
+                aria-label={t.adminSearchLoyalty}
+              />
+            </div>
+          </label>
+
+          <div className="ak-admin-filterdeck__filters">
+            <label className="ak-admin-filterdeck__field">
+              <span className="ak-admin-filterdeck__label">{t.adminColRewards}</span>
+              <div className="ak-admin-filterdeck__select">
+                <select
+                  value={filter || 'all'}
+                  onChange={(e) => setFilter(e.target.value === 'all' ? '' : e.target.value)}
+                  aria-label={t.adminColRewards}
+                >
+                  {filterTabs.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label} ({item.count})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <DataTable
+        columns={columns}
+        rows={rows}
+        rowKey={(c) => c.email}
+        selectedKey={selected?.email}
+        onRowClick={setSelected}
+        pageSize={10}
+        emptyTitle={t.adminEmptyLoyalty}
+        emptyDescription={t.adminEmptyLoyaltyHint}
+        getActions={(c) => [{ label: t.adminOpen, onClick: () => setSelected(c) }]}
+      />
+
+      <Modal
+        open={Boolean(selected)}
+        title={selected ? memberName(selected) : t.adminMembers}
+        subtitle={selected?.email && memberName(selected) !== selected.email ? selected.email : ''}
+        size="md"
+        onClose={() => setSelected(null)}
+        footer={
+          selected ? (
+            <>
+              <button type="button" className="ak-admin-btn ak-admin-btn--ghost" onClick={() => setSelected(null)}>
+                {t.adminClose}
+              </button>
+              <Link
+                className="ak-admin-btn ak-admin-btn--primary"
+                to={`/admin/kunden?q=${encodeURIComponent(selected.email || '')}`}
+                onClick={() => setSelected(null)}
+              >
+                {t.adminOpenCustomer}
+              </Link>
+            </>
+          ) : null
+        }
+      >
+        {selected ? (
+          <div className="ak-admin-customer-modal">
+            <div className="ak-admin-customer-modal__hero">
+              <div className="ak-admin-customer-modal__avatar" aria-hidden="true">
+                {memberInitials(selected)}
+              </div>
+              <div className="ak-admin-customer-modal__hero-text">
+                <strong>{memberName(selected)}</strong>
+                <span>{selected.email}</span>
+              </div>
+              <Status tone={hasReward(selected) ? 'ok' : undefined}>
+                {hasReward(selected) ? t.adminColRewards : t.adminNoRewardYet}
+              </Status>
+            </div>
+
+            <div className="ak-admin-customer-modal__metrics">
+              <div className="ak-admin-customer-modal__metric">
+                <span>{t.adminColStamps}</span>
+                <strong>{selectedStamps}</strong>
+              </div>
+              <div className="ak-admin-customer-modal__metric">
+                <span>{t.adminRewardDiscount}</span>
+                <strong>
+                  {selected.loyalty?.rewards?.discountUnlocked ? t.adminOpenUsed : t.adminUnavailable}
+                </strong>
+              </div>
+              <div className="ak-admin-customer-modal__metric">
+                <span>{t.adminRewardBottle}</span>
+                <strong>
+                  {selected.loyalty?.rewards?.freeBottleAvailable ? t.adminReady : t.adminUnavailable}
+                </strong>
+              </div>
+            </div>
+
+            <section className="ak-admin-customer-modal__panel">
+              <h3 className="ak-admin-customer-modal__panel-head">{t.adminLoyaltyProgress}</h3>
+              <div className="ak-admin-customer-modal__note-box">
+                <div className="ak-admin-loyalty-progress">
+                  <div className="ak-admin-loyalty-progress__meta">
+                    <span>{tf('adminStampProgress', { n: selectedStamps, total: milestone })}</span>
+                    <em>
+                      {tf('adminMilestoneDiscount', { n: discountAt })}
+                      {' · '}
+                      {tf('adminMilestoneBottle', { n: milestone })}
+                    </em>
+                  </div>
+                  <div className="ak-admin-loyalty-progress__bar" aria-hidden="true">
+                    <div className="ak-admin-loyalty-progress__fill" style={{ width: `${selectedPct}%` }} />
+                  </div>
+                </div>
+              </div>
+              <div className="ak-admin-loyalty-stats-row">
+                <div className="ak-admin-loyalty-stats-row__item">
+                  <span>{t.adminColOrders}</span>
+                  <strong>{selected.orders ?? 0}</strong>
+                </div>
+                <div className="ak-admin-loyalty-stats-row__item ak-admin-loyalty-stats-row__item--end">
+                  <span>{t.adminColSpent}</span>
+                  <strong>{formatEuro(selected.spent || 0)}</strong>
+                </div>
+              </div>
+            </section>
+          </div>
+        ) : null}
+      </Modal>
     </div>
   )
 }

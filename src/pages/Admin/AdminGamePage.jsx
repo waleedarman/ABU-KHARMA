@@ -1,27 +1,52 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
-import { DataTable, EmptyState, Flash, Metrics, PageHeader, Tabs } from './AdminUi'
+import { DataTable, LoadingState, Metrics, Modal, Status } from './AdminUi'
+
+function nameFromEmail(email) {
+  const local = String(email || '').split('@')[0]
+  if (!local) return ''
+  return local
+    .replace(/[._+-]+/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
+}
+
+function accountEmail(key) {
+  return String(key || '')
+    .replace(/^b2c:/i, '')
+    .replace(/^b2b:/i, '')
+}
+
+function accountName(key) {
+  const email = accountEmail(key)
+  return nameFromEmail(email) || email || '—'
+}
+
+function accountInitials(key) {
+  const name = accountName(key)
+  const parts = name.split(/\s+/).filter(Boolean)
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+  return name.slice(0, 2).toUpperCase()
+}
 
 function AdminGamePage() {
-  const { t, tf } = useAdminI18n()
+  const { t, tf, formatDateTime } = useAdminI18n()
   const [data, setData] = useState(null)
-  const [form, setForm] = useState({})
-  const [message, setMessage] = useState('')
-  const [tab, setTab] = useState('overview')
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState('')
+  const [selected, setSelected] = useState(null)
 
   async function load() {
     const next = await AdminService.getGameAdmin()
     setData(next)
-    setForm({
-      enabled: next.config.enabled !== false,
-      maxDiscountPercent: next.config.maxDiscountPercent,
-      oneAttemptPerAccount: next.config.oneAttemptPerAccount !== false,
-      firstPurchaseOnly: next.config.firstPurchaseOnly !== false,
-      tiersText: (next.config.discountTiers || [])
-        .map((tier) => `${tier.minScore}:${tier.percent}`)
-        .join(', '),
-    })
+    if (selected) {
+      const refreshed = next.participations.find((p) => p.customerKey === selected.customerKey)
+      setSelected(refreshed || null)
+    }
   }
 
   useEffect(() => {
@@ -29,169 +54,244 @@ function AdminGamePage() {
     return AdminService.subscribe(() => load())
   }, [])
 
-  async function save() {
-    const discountTiers = String(form.tiersText || '')
-      .split(',')
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .map((part) => {
-        const [minScore, percent] = part.split(':').map((v) => Number(v))
-        return { minScore: minScore || 0, percent: percent || 0 }
-      })
-    await AdminService.updateGameConfig({
-      enabled: Boolean(form.enabled),
-      maxDiscountPercent: Number(form.maxDiscountPercent) || 15,
-      oneAttemptPerAccount: Boolean(form.oneAttemptPerAccount),
-      firstPurchaseOnly: Boolean(form.firstPurchaseOnly),
-      discountTiers: discountTiers.length
-        ? discountTiers
-        : [
-            { minScore: 0, percent: 0 },
-            { minScore: 30, percent: 5 },
-            { minScore: 60, percent: 10 },
-            { minScore: 90, percent: 15 },
-          ],
+  const enabled = data?.config?.enabled !== false
+  const maxDiscount = Number(data?.config?.maxDiscountPercent || 15)
+
+  const filterTabs = useMemo(() => {
+    const list = data?.participations || []
+    return [
+      { id: 'all', label: t.adminPlayers, count: list.length },
+      {
+        id: 'redeemed',
+        label: t.adminRedeemed,
+        count: list.filter((p) => p.appliedToOrderId).length,
+      },
+      {
+        id: 'open',
+        label: t.adminGameOpenReward || t.adminReady,
+        count: list.filter((p) => !p.appliedToOrderId).length,
+      },
+    ]
+  }, [data, t.adminPlayers, t.adminRedeemed, t.adminGameOpenReward, t.adminReady])
+
+  const rows = useMemo(() => {
+    const list = data?.participations || []
+    const term = query.trim().toLowerCase()
+    return list.filter((row) => {
+      if (filter === 'redeemed' && !row.appliedToOrderId) return false
+      if (filter === 'open' && row.appliedToOrderId) return false
+      if (!term) return true
+      const hay = `${accountName(row.customerKey)} ${accountEmail(row.customerKey)} ${row.appliedToOrderId || ''}`.toLowerCase()
+      return hay.includes(term)
     })
-    setMessage(t.adminGameSaved)
-    load()
-  }
+  }, [data, query, filter])
+
+  const columns = [
+    {
+      key: 'customerKey',
+      label: t.adminColAccount,
+      sortable: true,
+      width: '36%',
+      sortValue: (p) => accountName(p.customerKey),
+      render: (p) => <span className="ak-admin-linkish">{accountName(p.customerKey)}</span>,
+    },
+    {
+      key: 'score',
+      label: t.adminColScore,
+      sortable: true,
+      width: '16%',
+    },
+    {
+      key: 'discountPercent',
+      label: t.adminColDiscount,
+      sortable: true,
+      width: '16%',
+      render: (p) => `${Number(p.discountPercent || 0)}%`,
+    },
+    {
+      key: 'appliedToOrderId',
+      label: t.adminRedeemed,
+      sortable: true,
+      width: '18%',
+      sortValue: (p) => (p.appliedToOrderId ? 1 : 0),
+      render: (p) =>
+        p.appliedToOrderId ? (
+          <Status tone="ok">{t.adminRedeemed}</Status>
+        ) : (
+          <Status tone="warn">{t.adminGamePendingRedeem || t.adminUnavailable}</Status>
+        ),
+    },
+  ]
 
   if (!data) {
-    return (
-      <div className="ak-admin-surface">
-        <EmptyState title={t.loading} description="" />
-      </div>
-    )
+    return <LoadingState title={t.loading} />
   }
 
   return (
-    <div>
-      <PageHeader
-        title={t.adminGameTitle}
-        description={t.adminGameLead}
-        actions={
-          tab === 'settings' ? (
-            <button type="button" className="ak-admin-btn ak-admin-btn--primary" onClick={save}>
-              {t.save}
-            </button>
-          ) : null
-        }
-      />
+    <div className="ak-admin-orders">
+      <div className="ak-admin-page-toolbar">
+        <div className="ak-admin-game-status">
+          <Status tone={enabled ? 'ok' : 'warn'}>{enabled ? t.adminActive : t.adminPaused}</Status>
+          <span>
+            {tf('adminGameStatusShort', {
+              max: maxDiscount,
+              n: data.participations.length,
+            })}
+          </span>
+        </div>
+        <Link className="ak-admin-btn ak-admin-btn--ghost" to="/admin/einstellungen?section=game">
+          {t.adminEditGameSettings || t.adminGameSettings}
+        </Link>
+      </div>
 
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { id: 'overview', label: t.adminOverview },
-          { id: 'players', label: t.adminPlayers, count: data.participations.length },
-          { id: 'settings', label: t.adminGameSettings },
+      <Metrics
+        items={[
+          { label: t.adminAttempts, value: data.stats.attempts, hint: t.adminAttemptsHint },
+          { label: t.adminRedeemed, value: data.stats.redeemed, hint: t.adminRedeemedHint },
+          {
+            label: t.adminConversion,
+            value: `${Math.round(data.stats.conversion * 100)}%`,
+            hint: t.adminConversionHint,
+          },
+          {
+            label: t.adminAvgDiscount,
+            value: `${Number(data.stats.avgDiscount || 0).toFixed(1)}%`,
+            hint: t.adminAvgHint,
+          },
         ]}
       />
-      <Flash>{message}</Flash>
 
-      {tab === 'overview' ? (
-        <Metrics
-          items={[
-            { label: t.adminAttempts, value: data.stats.attempts, hint: t.adminAttemptsHint },
-            { label: t.adminRedeemed, value: data.stats.redeemed, hint: t.adminRedeemedHint },
-            {
-              label: t.adminConversion,
-              value: `${Math.round(data.stats.conversion * 100)}%`,
-              hint: t.adminConversionHint,
-            },
-            {
-              label: t.adminAvgDiscount,
-              value: `${data.stats.avgDiscount.toFixed(1)}%`,
-              hint: t.adminAvgHint,
-            },
-          ]}
-        />
-      ) : null}
-
-      {tab === 'players' ? (
-        <DataTable
-          columns={[
-            { key: 'customerKey', label: t.adminColAccount, sortable: true },
-            { key: 'score', label: t.adminColScore, sortable: true },
-            {
-              key: 'discountPercent',
-              label: t.adminColDiscount,
-              sortable: true,
-              render: (p) => `${p.discountPercent}%`,
-            },
-            {
-              key: 'appliedToOrderId',
-              label: t.adminRedeemed,
-              sortable: true,
-              render: (p) => p.appliedToOrderId || '—',
-            },
-          ]}
-          rows={data.participations}
-          searchable
-          searchKeys={['customerKey', 'appliedToOrderId']}
-          searchPlaceholder={t.adminColAccount}
-          rowKey={(p) => p.customerKey}
-          pageSize={10}
-          emptyTitle={t.adminEmptyGame}
-          emptyDescription={t.adminEmptyGameHint}
-        />
-      ) : null}
-
-      {tab === 'settings' ? (
-        <section className="ak-admin-surface" style={{ maxWidth: 480 }}>
-          <div className="ak-admin-surface__body">
-            <div className="ak-admin-form">
-              <label className="ak-admin-check">
-                <input
-                  type="checkbox"
-                  checked={form.enabled}
-                  onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
-                />
-                {t.adminGameEnabled}
-              </label>
-              <label className="ak-admin-check">
-                <input
-                  type="checkbox"
-                  checked={form.oneAttemptPerAccount}
-                  onChange={(e) => setForm({ ...form, oneAttemptPerAccount: e.target.checked })}
-                />
-                {t.adminOneAttempt}
-              </label>
-              <label className="ak-admin-check">
-                <input
-                  type="checkbox"
-                  checked={form.firstPurchaseOnly}
-                  onChange={(e) => setForm({ ...form, firstPurchaseOnly: e.target.checked })}
-                />
-                {t.adminFirstPurchaseOnly}
-              </label>
-              <div className="ak-admin-field">
-                <label>{t.adminMaxDiscount}</label>
-                <input
-                  type="number"
-                  value={form.maxDiscountPercent}
-                  onChange={(e) => setForm({ ...form, maxDiscountPercent: e.target.value })}
-                />
-              </div>
-              <div className="ak-admin-field">
-                <label>{t.adminTiers}</label>
-                <input value={form.tiersText} onChange={(e) => setForm({ ...form, tiersText: e.target.value })} />
-              </div>
-              <p className="ak-admin-note">{t.adminTiersExample}</p>
+      <section className="ak-admin-filterdeck" aria-label={t.adminPlayers}>
+        <div className="ak-admin-filterdeck__bar">
+          <label className="ak-admin-filterdeck__field ak-admin-filterdeck__field--search">
+            <span className="ak-admin-filterdeck__label">{t.adminFilterSearch}</span>
+            <div className="ak-admin-filterdeck__search">
+              <span className="ak-admin-filterdeck__search-icon" aria-hidden="true">
+                ⌕
+              </span>
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t.adminSearchGame || t.adminColAccount}
+                aria-label={t.adminSearchGame || t.adminColAccount}
+              />
             </div>
-          </div>
-        </section>
-      ) : null}
+          </label>
 
-      {tab === 'overview' ? (
-        <p className="ak-admin-note">
-          {tf('adminGameStatusLine', {
-            status: form.enabled ? t.adminActive : t.adminPaused,
-            max: form.maxDiscountPercent,
-            n: data.participations.length,
-          })}
-        </p>
-      ) : null}
+          <div className="ak-admin-filterdeck__filters">
+            <label className="ak-admin-filterdeck__field">
+              <span className="ak-admin-filterdeck__label">{t.adminFilterStatus}</span>
+              <div className="ak-admin-filterdeck__select">
+                <select
+                  value={filter || 'all'}
+                  onChange={(e) => setFilter(e.target.value === 'all' ? '' : e.target.value)}
+                  aria-label={t.adminFilterStatus}
+                >
+                  {filterTabs.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label} ({item.count})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <DataTable
+        columns={columns}
+        rows={rows}
+        rowKey={(p) => p.customerKey}
+        selectedKey={selected?.customerKey}
+        onRowClick={setSelected}
+        pageSize={10}
+        emptyTitle={t.adminEmptyGame}
+        emptyDescription={t.adminEmptyGameHint}
+        getActions={(p) => [{ label: t.adminOpen, onClick: () => setSelected(p) }]}
+      />
+
+      <Modal
+        open={Boolean(selected)}
+        title={selected ? accountName(selected.customerKey) : t.adminPlayers}
+        subtitle={
+          selected && accountName(selected.customerKey) !== accountEmail(selected.customerKey)
+            ? accountEmail(selected.customerKey)
+            : ''
+        }
+        size="md"
+        onClose={() => setSelected(null)}
+        footer={
+          selected ? (
+            <>
+              <button type="button" className="ak-admin-btn ak-admin-btn--ghost" onClick={() => setSelected(null)}>
+                {t.adminClose}
+              </button>
+              <Link
+                className="ak-admin-btn ak-admin-btn--primary"
+                to={`/admin/kunden?q=${encodeURIComponent(accountEmail(selected.customerKey))}`}
+                onClick={() => setSelected(null)}
+              >
+                {t.adminOpenCustomer}
+              </Link>
+            </>
+          ) : null
+        }
+      >
+        {selected ? (
+          <div className="ak-admin-customer-modal">
+            <div className="ak-admin-customer-modal__hero">
+              <div className="ak-admin-customer-modal__avatar" aria-hidden="true">
+                {accountInitials(selected.customerKey)}
+              </div>
+              <div className="ak-admin-customer-modal__hero-text">
+                <strong>{accountName(selected.customerKey)}</strong>
+                <span>{accountEmail(selected.customerKey)}</span>
+              </div>
+              <Status tone={selected.appliedToOrderId ? 'ok' : 'warn'}>
+                {selected.appliedToOrderId ? t.adminRedeemed : t.adminGamePendingRedeem || t.adminUnavailable}
+              </Status>
+            </div>
+
+            <div className="ak-admin-customer-modal__metrics">
+              <div className="ak-admin-customer-modal__metric">
+                <span>{t.adminColScore}</span>
+                <strong>{selected.score ?? 0}</strong>
+              </div>
+              <div className="ak-admin-customer-modal__metric">
+                <span>{t.adminColDiscount}</span>
+                <strong>{Number(selected.discountPercent || 0)}%</strong>
+              </div>
+              <div className="ak-admin-customer-modal__metric">
+                <span>{t.adminRedeemed}</span>
+                <strong>{selected.appliedToOrderId ? t.adminYes : t.adminNo}</strong>
+              </div>
+            </div>
+
+            <section className="ak-admin-customer-modal__panel">
+              <h3 className="ak-admin-customer-modal__panel-head">{t.adminPlayers}</h3>
+              <dl className="ak-admin-customer-modal__rows">
+                <div className="ak-admin-customer-modal__row">
+                  <dt>{t.adminEmail}</dt>
+                  <dd>{accountEmail(selected.customerKey) || '—'}</dd>
+                </div>
+                <div className="ak-admin-customer-modal__row">
+                  <dt>{t.adminRedeemed}</dt>
+                  <dd className={selected.appliedToOrderId ? undefined : 'is-empty'}>
+                    {selected.appliedToOrderId || t.adminUnavailable}
+                  </dd>
+                </div>
+                <div className="ak-admin-customer-modal__row">
+                  <dt>{t.adminPlayedAt || t.adminColDate}</dt>
+                  <dd className={selected.completedAt ? undefined : 'is-empty'}>
+                    {selected.completedAt ? formatDateTime(selected.completedAt) : t.adminUnavailable}
+                  </dd>
+                </div>
+              </dl>
+            </section>
+          </div>
+        ) : null}
+      </Modal>
     </div>
   )
 }

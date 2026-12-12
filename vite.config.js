@@ -3,11 +3,12 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { groqChatPlugin } from './scripts/groqChatPlugin.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), groqChatPlugin()],
   resolve: {
     alias: {
       '@ak-account': path.resolve(__dirname, 'src/assets/account'),

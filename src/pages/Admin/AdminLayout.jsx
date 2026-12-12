@@ -1,8 +1,8 @@
 import { siteImages } from '@ak-site/site-assets.js'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { AnimatedOutlet } from '../../components/PageTransition'
 import {
-  Bell,
   Boxes,
   Building2,
   FileText,
@@ -19,10 +19,10 @@ import {
   Users,
   Wallet,
   LogOut,
-  ChevronRight,
 } from 'lucide-react'
 const logo = siteImages['/images/brand/logo-horizontal.png']
-import { AdminAuth, AdminService } from '../../services'
+import { AdminAuth } from '../../services'
+import { ensureAdminDemoSeed } from '../../services/adminDemoSeed'
 import { useAdminI18n } from './useAdminI18n'
 import './AdminTheme.css'
 
@@ -83,18 +83,18 @@ const NAV = [
 ]
 
 const CRUMB_MAP = [
-  { match: '/admin/bestellungen', key: 'adminNavB2C' },
-  { match: '/admin/b2b-bestellungen', key: 'adminNavB2B' },
-  { match: '/admin/vertraege', key: 'adminNavContracts' },
-  { match: '/admin/produkte', key: 'adminNavProducts' },
-  { match: '/admin/bestand', key: 'adminNavInventory' },
-  { match: '/admin/kunden', key: 'adminNavRetailCustomers' },
-  { match: '/admin/unternehmen', key: 'adminNavCompanies' },
-  { match: '/admin/treue', key: 'adminNavLoyalty' },
-  { match: '/admin/willkommensspiel', key: 'adminNavGame' },
-  { match: '/admin/finanzen', key: 'adminNavFinance' },
-  { match: '/admin/ki', key: 'adminNavAi' },
-  { match: '/admin/einstellungen', key: 'adminNavSettings' },
+  { match: '/admin/bestellungen', key: 'adminB2CTitle' },
+  { match: '/admin/b2b-bestellungen', key: 'adminB2BTitle' },
+  { match: '/admin/vertraege', key: 'adminContractsTitle' },
+  { match: '/admin/produkte', key: 'adminProductsTitle' },
+  { match: '/admin/bestand', key: 'adminInventoryTitle' },
+  { match: '/admin/kunden', key: 'adminCustomersTitle' },
+  { match: '/admin/unternehmen', key: 'adminCompaniesTitle' },
+  { match: '/admin/treue', key: 'adminLoyaltyTitle' },
+  { match: '/admin/willkommensspiel', key: 'adminGameTitle' },
+  { match: '/admin/finanzen', key: 'adminFinanceTitle' },
+  { match: '/admin/ki', key: 'adminAiTitle' },
+  { match: '/admin/einstellungen', key: 'adminSettingsTitle' },
   { match: '/admin', key: 'adminNavDashboard', end: true },
 ]
 
@@ -108,33 +108,27 @@ function loadOpenGroups() {
 }
 
 function AdminLayout() {
-  const { t, tf } = useAdminI18n()
+  const { t } = useAdminI18n()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [notifyOpen, setNotifyOpen] = useState(false)
-  const [profileOpen, setProfileOpen] = useState(false)
   const [search, setSearch] = useState('')
-  const [notes, setNotes] = useState([])
   const [openGroups, setOpenGroups] = useState(loadOpenGroups)
-  const admin = AdminAuth.getAdmin()
 
   useEffect(() => {
-    let alive = true
-    async function load() {
-      const list = await AdminService.listNotifications()
-      if (alive) setNotes(list)
-    }
-    load()
-    return AdminService.subscribe(() => load())
-  }, [pathname])
-
-  useEffect(() => {
-    setNotifyOpen(false)
-    setProfileOpen(false)
     setMobileOpen(false)
   }, [pathname])
+
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.add('ak-admin-lock')
+    return () => root.classList.remove('ak-admin-lock')
+  }, [])
+
+  useEffect(() => {
+    ensureAdminDemoSeed()
+  }, [])
 
   useEffect(() => {
     const activeGroup = NAV.find((g) =>
@@ -149,17 +143,6 @@ function AdminLayout() {
       })
     }
   }, [pathname])
-
-  const initials = useMemo(
-    () =>
-      (admin?.name || 'A')
-        .split(/\s+/)
-        .map((p) => p[0])
-        .join('')
-        .slice(0, 2)
-        .toUpperCase(),
-    [admin?.name],
-  )
 
   const crumb = useMemo(() => {
     const hit = CRUMB_MAP.find((item) =>
@@ -177,7 +160,7 @@ function AdminLayout() {
     const q = search.trim()
     if (!q) return
     if (/^co-/i.test(q) || /b2b|liter/i.test(q)) navigate(`/admin/b2b-bestellungen?q=${encodeURIComponent(q)}`)
-    else if (/^order-/i.test(q)) navigate(`/admin/bestellungen?q=${encodeURIComponent(q)}`)
+    else if (/^(order-|ord-)/i.test(q)) navigate(`/admin/bestellungen?q=${encodeURIComponent(q)}`)
     else if (/@/.test(q)) navigate(`/admin/kunden?q=${encodeURIComponent(q)}`)
     else navigate(`/admin/bestellungen?q=${encodeURIComponent(q)}`)
   }
@@ -195,11 +178,8 @@ function AdminLayout() {
 
       <aside className={`ak-admin__side${mobileOpen ? ' is-open' : ''}`}>
         <Link to="/admin" className="ak-admin__brand" onClick={() => setMobileOpen(false)}>
-          <img src={logo} alt="Abu Kharma" />
-          <div className="ak-admin__brand-text">
-            <strong>{t.adminBrand}</strong>
-            <span>{t.adminBrandSub}</span>
-          </div>
+          <img src={logo} alt="" />
+          <span className="ak-admin__brand-text">{t.adminBrandSub}</span>
         </Link>
 
         <div className="ak-admin__nav-scroll">
@@ -243,26 +223,23 @@ function AdminLayout() {
 
       <div className="ak-admin__main">
         <header className="ak-admin__top">
-          <button
-            type="button"
-            className="ak-admin__collapse"
-            aria-label={t.adminNavAria}
-            onClick={() => {
-              if (window.innerWidth <= 900) setMobileOpen((v) => !v)
-              else setCollapsed((v) => !v)
-            }}
-          >
-            <Menu size={16} strokeWidth={1.75} />
-          </button>
-
-          <nav className="ak-admin__crumbs" aria-label="Breadcrumb">
-            <Link to="/admin">{t.adminBreadcrumbHome || t.adminBrandSub}</Link>
-            <ChevronRight className="ak-admin__crumbs-sep" size={14} aria-hidden="true" />
-            <strong>{crumb}</strong>
-          </nav>
+          <div className="ak-admin__top-start">
+            <button
+              type="button"
+              className="ak-admin__collapse"
+              aria-label={t.adminNavAria}
+              onClick={() => {
+                if (window.innerWidth <= 900) setMobileOpen((v) => !v)
+                else setCollapsed((v) => !v)
+              }}
+            >
+              <Menu size={16} strokeWidth={1.75} />
+            </button>
+            <h1 className="ak-admin__page-title">{crumb}</h1>
+          </div>
 
           <form className="ak-admin__search" onSubmit={onSearch}>
-            <Search size={15} strokeWidth={1.75} aria-hidden="true" />
+            <Search size={16} strokeWidth={1.75} aria-hidden="true" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -271,80 +248,20 @@ function AdminLayout() {
             />
           </form>
 
-          <div className="ak-admin__top-actions">
-            <button
-              type="button"
-              className="ak-admin__icon-btn"
-              aria-label={t.adminNotifications}
-              onClick={() => {
-                setProfileOpen(false)
-                setNotifyOpen((v) => !v)
-              }}
-            >
-              <Bell size={15} strokeWidth={1.75} />
-              {notes.some((n) => !n.read) ? <span className="dot" /> : null}
-            </button>
-
-            <button
-              type="button"
-              className="ak-admin__profile"
-              onClick={() => {
-                setNotifyOpen(false)
-                setProfileOpen((v) => !v)
-              }}
-            >
-              <span className="ak-admin__avatar">{initials}</span>
-              <span>{admin?.name || t.adminBrandSub}</span>
-            </button>
+          <div className="ak-admin__top-end">
+            <p className="ak-admin__today">
+              {new Intl.DateTimeFormat(undefined, {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+              }).format(new Date())}
+            </p>
           </div>
         </header>
 
-        {notifyOpen ? (
-          <div className="ak-admin__dropdown" role="status">
-            <div className="ak-admin__dropdown-head">
-              <strong>{t.adminNotifications}</strong>
-              <span>{tf('adminNotificationsNew', { n: notes.filter((n) => !n.read).length })}</span>
-            </div>
-            {notes.slice(0, 8).map((n) => (
-              <button
-                key={n.id}
-                type="button"
-                onClick={() => {
-                  AdminService.markNotificationRead(n.id)
-                  setNotifyOpen(false)
-                }}
-              >
-                <strong style={{ display: 'block', fontSize: 12.5 }}>{n.title}</strong>
-                <span style={{ color: '#737b73', fontSize: 12 }}>{n.text}</span>
-              </button>
-            ))}
-            {!notes.length ? <button type="button">{t.adminNoNotifications}</button> : null}
-          </div>
-        ) : null}
-
-        {profileOpen ? (
-          <div className="ak-admin__dropdown">
-            <div className="ak-admin__dropdown-head">
-              <strong>{admin?.name}</strong>
-              <span>{admin?.email}</span>
-            </div>
-            <Link to="/admin/einstellungen" onClick={() => setProfileOpen(false)}>
-              {t.adminSettings}
-            </Link>
-            <Link to="/unternehmen" onClick={() => setProfileOpen(false)}>
-              {t.adminBusinessPortal}
-            </Link>
-            <Link to="/shop" onClick={() => setProfileOpen(false)}>
-              {t.adminShop}
-            </Link>
-            <button type="button" onClick={signOut}>
-              {t.adminSignOut}
-            </button>
-          </div>
-        ) : null}
-
         <div className="ak-admin__content">
-          <Outlet />
+          <AnimatedOutlet />
         </div>
       </div>
     </div>

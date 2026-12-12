@@ -35,3 +35,32 @@ export function adminOrderStatusLabel(status) {
 export function adminCommercialStatusLabel(status) {
   return ADMIN_COMMERCIAL_STATUS_AR[status] || status || '—'
 }
+
+const PRODUCT_AR = {
+  gefiltert: 'زيت حبة البركة (مصفّى)',
+  ungefiltert: 'زيت حبة البركة (غير مصفّى)',
+  'qizha-paste': 'معجون القزحة',
+  'black-seed-oil': 'زيت حبة البركة',
+  'gift-set': 'طقم هدية',
+}
+
+export function adminProductLabel(productId) {
+  if (!productId) return '—'
+  return PRODUCT_AR[productId] || String(productId)
+}
+
+const CONTRACT_STATUS_AR = {
+  entwurf: 'مسودّة',
+  gesendet: 'مُرسل',
+  akzeptiert: 'مقبول',
+}
+
+export function adminContractStatusLabel(status) {
+  return CONTRACT_STATUS_AR[status] || status || '—'
+}
+
+export function adminSizeLabel(sizeId) {
+  if (!sizeId || sizeId === 'set') return sizeId === 'set' ? 'طقم' : '—'
+  if (/g$/i.test(String(sizeId))) return String(sizeId).replace(/g$/i, ' غ')
+  return `${sizeId} مل`
+}

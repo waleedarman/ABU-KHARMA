@@ -10,7 +10,8 @@ import wellnessArt from '@ak-ai/wellness-card-art.png'
 import iconRecipes from '@ak-ai/icon-recipes.png'
 import iconApplication from '@ak-ai/icon-application.png'
 import iconWellness from '@ak-ai/icon-wellness.png'
-import { TOPICS, SUGGESTIONS, getDemoReply } from '../../ai/demoResponses'
+import { TOPICS, SUGGESTIONS } from '../../ai/demoResponses'
+import { getGroqReply } from '../../ai/groqChat'
 import {
   createConversation,
   loadChatState,
@@ -80,27 +81,101 @@ function IconSpark() {
   )
 }
 
-function formatMessage(text) {
-  const parts = []
-  const lines = text.split('\n')
-  lines.forEach((line, index) => {
-    if (index > 0) parts.push(<br key={`br-${index}`} />)
-    const chunks = line.split(/(\*\*[^*]+\*\*|_[^_]+_)/g).filter(Boolean)
-    chunks.forEach((chunk, i) => {
-      if (chunk.startsWith('**') && chunk.endsWith('**')) {
-        parts.push(<strong key={`${index}-${i}`}>{chunk.slice(2, -2)}</strong>)
-      } else if (chunk.startsWith('_') && chunk.endsWith('_')) {
-        parts.push(<em key={`${index}-${i}`}>{chunk.slice(1, -1)}</em>)
-      } else {
-        parts.push(<span key={`${index}-${i}`}>{chunk}</span>)
-      }
-    })
+function formatInline(text, keyPrefix) {
+  const chunks = String(text).split(/(\*\*[^*]+\*\*|_[^_]+_)/g).filter(Boolean)
+  return chunks.map((chunk, i) => {
+    const key = `${keyPrefix}-${i}`
+    if (chunk.startsWith('**') && chunk.endsWith('**')) {
+      return <strong key={key}>{chunk.slice(2, -2)}</strong>
+    }
+    if (chunk.startsWith('_') && chunk.endsWith('_')) {
+      return <em key={key}>{chunk.slice(1, -1)}</em>
+    }
+    return <span key={key}>{chunk}</span>
   })
-  return parts
+}
+
+function formatMessage(text) {
+  const lines = String(text || '').replace(/\r\n/g, '\n').split('\n')
+  const blocks = []
+  let list = null
+
+  const flushList = () => {
+    if (!list) return
+    const Tag = list.type === 'ol' ? 'ol' : 'ul'
+    blocks.push(
+      <Tag key={`list-${blocks.length}`} className={`ak-ai-msg__list ak-ai-msg__list--${list.type}`}>
+        {list.items.map((item, i) => (
+          <li key={i}>{formatInline(item, `li-${blocks.length}-${i}`)}</li>
+        ))}
+      </Tag>,
+    )
+    list = null
+  }
+
+  lines.forEach((rawLine, index) => {
+    const line = rawLine.trimEnd()
+    const trimmed = line.trim()
+
+    if (!trimmed) {
+      flushList()
+      return
+    }
+
+    // Skip broken markdown table rows leftover from older replies
+    if (/^\|.*\|$/.test(trimmed) || /^\|?[\s:-]+\|[\s|:-]*$/.test(trimmed)) {
+      flushList()
+      return
+    }
+
+    const heading = trimmed.match(/^(#{1,3})\s+(.+)$/)
+    if (heading) {
+      flushList()
+      const level = heading[1].length
+      const className =
+        level === 1 ? 'ak-ai-msg__h1' : level === 2 ? 'ak-ai-msg__h2' : 'ak-ai-msg__h3'
+      blocks.push(
+        <p key={`h-${index}`} className={className}>
+          {formatInline(heading[2], `h-${index}`)}
+        </p>,
+      )
+      return
+    }
+
+    const bullet = trimmed.match(/^[-•*]\s+(.+)$/)
+    if (bullet) {
+      if (!list || list.type !== 'ul') {
+        flushList()
+        list = { type: 'ul', items: [] }
+      }
+      list.items.push(bullet[1])
+      return
+    }
+
+    const numbered = trimmed.match(/^\d+[.)]\s+(.+)$/)
+    if (numbered) {
+      if (!list || list.type !== 'ol') {
+        flushList()
+        list = { type: 'ol', items: [] }
+      }
+      list.items.push(numbered[1])
+      return
+    }
+
+    flushList()
+    blocks.push(
+      <p key={`p-${index}`} className="ak-ai-msg__p">
+        {formatInline(trimmed, `p-${index}`)}
+      </p>,
+    )
+  })
+
+  flushList()
+  return blocks
 }
 
 function AiChatPage() {
-  const { t, isRtl } = useLanguage()
+  const { t, isRtl, lang } = useLanguage()
   const fileRef = useRef(null)
   const [searchParams, setSearchParams] = useSearchParams()
   const endRef = useRef(null)
@@ -200,12 +275,27 @@ function AiChatPage() {
     setAttachment(null)
     setTyping(true)
 
-    try {
-      const reply = await getDemoReply({
-        text,
-        hasAttachment: Boolean(userMessage.attachment),
-        historyLength: messages.length + 1,
+    const historyForApi = [...messages, userMessage]
+      .filter((m) => m.text?.trim())
+      .map((m) => ({
+        role: m.role === 'assistant' ? 'assistant' : 'user',
+        content: m.text.trim(),
+      }))
+
+    if (userMessage.attachment && !text) {
+      historyForApi.push({
+        role: 'user',
+        content:
+          lang === 'ar'
+            ? 'أرفقت صورة. ساعدني باختصار حول زيت الحبة السوداء أو قزحة أبو خرمة.'
+            : lang === 'en'
+              ? 'I attached an image. Please help briefly with Abu Kharma black seed oil or Qizha.'
+              : 'Ich habe ein Bild angehängt. Hilf mir kurz mit Abu-Kharma-Schwarzkümmelöl oder Qizha.',
       })
+    }
+
+    try {
+      const reply = await getGroqReply({ messages: historyForApi, lang })
       updateActive((chat) => ({
         ...chat,
         updatedAt: Date.now(),
@@ -215,7 +305,22 @@ function AiChatPage() {
             id: `m-${Date.now()}-a`,
             role: 'assistant',
             text: reply.text,
-            isDemo: true,
+            isDemo: false,
+            createdAt: Date.now(),
+          },
+        ],
+      }))
+    } catch (error) {
+      updateActive((chat) => ({
+        ...chat,
+        updatedAt: Date.now(),
+        messages: [
+          ...chat.messages,
+          {
+            id: `m-${Date.now()}-a`,
+            role: 'assistant',
+            text: `${t.aiErrorReply}${error?.message ? `\n\n_${error.message}_` : ''}`,
+            isDemo: false,
             createdAt: Date.now(),
           },
         ],
@@ -337,7 +442,7 @@ function AiChatPage() {
             <div className="ak-ai-welcome">
               <div className="ak-ai-welcome__badge-row">
                 <img src={aiSymbol} alt="" className="ak-ai-welcome__symbol" />
-                <span className="ak-ai-demo-badge">{t.aiDemoBadge}</span>
+                <span className="ak-ai-demo-badge">{t.aiLiveBadge}</span>
               </div>
               <h1 className="ak-ai-welcome__title">{t.aiBrandName}</h1>
               <p className="ak-ai-welcome__subtitle">{t.aiWelcomeSubtitle}</p>
