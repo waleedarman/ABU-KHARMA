@@ -236,7 +236,7 @@ function BusinessAiAdvisorPage() {
     if (!rec) return
     if (!AuthService.isB2BLoggedIn()) {
       AuthService.setAccountType('b2b')
-      navigate('/anmelden', { state: { next: '/unternehmen/ki-berater', accountHint: 'b2b' } })
+      navigate('/konto-auswaehlen', { state: { next: '/unternehmen/ki-berater' } })
       return
     }
     const saved = await AIBusinessService.saveRecommendation(rec)
@@ -248,8 +248,8 @@ function BusinessAiAdvisorPage() {
     if (!rec) return
     if (!AuthService.isB2BLoggedIn()) {
       AuthService.setAccountType('b2b')
-      navigate('/anmelden', {
-        state: { next: '/unternehmen/grosshandel?intent=sample', accountHint: 'b2b' },
+      navigate('/konto-auswaehlen', {
+        state: { next: '/unternehmen/grosshandel?intent=sample' },
       })
       return
     }

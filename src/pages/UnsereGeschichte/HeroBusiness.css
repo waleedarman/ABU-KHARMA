@@ -1,0 +1,253 @@
+.ak-hero.ak-hero--business {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 85vh;
+  min-height: 560px;
+  overflow: hidden;
+  background: #14100c;
+  aspect-ratio: auto;
+  max-height: none;
+}
+
+.ak-hero.ak-hero--business .ak-hero__bg {
+  position: absolute;
+  inset: -3%;
+  background-size: cover;
+  background-position: 68% center;
+  background-repeat: no-repeat;
+  transform: scale(1.04);
+  animation: ak-hero-business-zoom 18s ease-in-out infinite alternate;
+}
+
+.ak-hero.ak-hero--business .ak-hero__scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: rgba(8, 6, 4, 0.36);
+}
+
+.ak-hero.ak-hero--business .ak-hero__shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(10, 7, 5, 0.72) 0%, rgba(10, 7, 5, 0.46) 34%, rgba(10, 7, 5, 0.12) 58%, rgba(10, 7, 5, 0.04) 100%),
+    radial-gradient(ellipse 42% 48% at 78% 18%, rgba(196, 142, 72, 0.16), transparent 70%);
+}
+
+.ak-hero.ak-hero--business[dir='rtl'] .ak-hero__bg {
+  background-position: 58% center;
+}
+
+.ak-hero.ak-hero--business[dir='rtl'] .ak-hero__shade {
+  background:
+    linear-gradient(270deg, rgba(10, 7, 5, 0.7) 0%, rgba(10, 7, 5, 0.5) 26%, rgba(10, 7, 5, 0.16) 46%, rgba(10, 7, 5, 0.02) 68%),
+    radial-gradient(ellipse 42% 48% at 22% 18%, rgba(196, 142, 72, 0.14), transparent 70%);
+}
+
+.ak-hero.ak-hero--business .ak-hero__content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: min(560px, 46%);
+  margin-inline-start: clamp(28px, 7vw, 104px);
+  margin-inline-end: auto;
+  padding: 48px 0 56px;
+  color: #f6efe4;
+  text-align: start;
+}
+
+.ak-hero.ak-hero--business .ak-hero__eyebrow {
+  margin: 0 0 14px;
+  color: #e4c48a;
+  font-family: var(--ak-sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: none;
+}
+
+.ak-hero.ak-hero--business .ak-hero__title {
+  margin: 0;
+  max-width: 11ch;
+  color: #f7f1e6 !important;
+  font-family: var(--ak-serif);
+  font-size: clamp(42px, 5.4vw, 72px);
+  font-weight: 500;
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+}
+
+.ak-hero.ak-hero--business .ak-hero__subtitle {
+  max-width: 34rem;
+  margin: 18px 0 0;
+  color: rgba(247, 241, 230, 0.88);
+  font-family: var(--ak-sans);
+  font-size: clamp(15px, 1.2vw, 18px);
+  line-height: 1.55;
+}
+
+.ak-hero.ak-hero--business .ak-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.ak-hero.ak-hero--business .ak-hero__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 2px;
+  font-family: var(--ak-sans);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+.ak-hero.ak-hero--business .ak-hero__btn--primary {
+  background: #791326;
+  color: #f7f1e6;
+  border: 1px solid #791326;
+}
+
+.ak-hero.ak-hero--business .ak-hero__btn--primary:hover {
+  background: #54101c;
+  border-color: #54101c;
+  transform: translateY(-1px);
+}
+
+.ak-hero.ak-hero--business .ak-hero__btn--secondary {
+  background: transparent;
+  color: #f7f1e6;
+  border: 1px solid rgba(247, 241, 230, 0.72);
+}
+
+.ak-hero.ak-hero--business .ak-hero__btn--secondary:hover {
+  background: rgba(247, 241, 230, 0.1);
+  border-color: #f7f1e6;
+  transform: translateY(-1px);
+}
+
+.ak-hero.ak-hero--business .ak-hero__btn:focus-visible {
+  outline: 2px solid #e4c48a;
+  outline-offset: 3px;
+}
+
+.ak-hero.ak-hero--business .ak-hero__eyebrow,
+.ak-hero.ak-hero--business .ak-hero__title,
+.ak-hero.ak-hero--business .ak-hero__subtitle,
+.ak-hero.ak-hero--business .ak-hero__actions {
+  animation: ak-hero-business-rise 700ms ease both;
+}
+
+.ak-hero.ak-hero--business .ak-hero__title {
+  animation-delay: 80ms;
+}
+
+.ak-hero.ak-hero--business .ak-hero__subtitle {
+  animation-delay: 160ms;
+}
+
+.ak-hero.ak-hero--business .ak-hero__actions {
+  animation-delay: 240ms;
+}
+
+@keyframes ak-hero-business-zoom {
+  from {
+    transform: scale(1.04);
+  }
+  to {
+    transform: scale(1.1);
+  }
+}
+
+@keyframes ak-hero-business-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 1024px) {
+  .ak-hero.ak-hero--business {
+    height: 78vh;
+    min-height: 520px;
+  }
+
+  .ak-hero.ak-hero--business .ak-hero__content {
+    width: min(520px, 58%);
+  }
+
+  .ak-hero.ak-hero--business .ak-hero__bg {
+    background-position: 74% center;
+  }
+}
+
+@media (max-width: 760px) {
+  .ak-hero.ak-hero--business {
+    align-items: flex-end;
+    height: auto;
+    min-height: 72vh;
+  }
+
+  .ak-hero.ak-hero--business .ak-hero__bg,
+  .ak-hero.ak-hero--business[dir='rtl'] .ak-hero__bg {
+    background-position: 78% 42%;
+  }
+
+  .ak-hero.ak-hero--business .ak-hero__shade,
+  .ak-hero.ak-hero--business[dir='rtl'] .ak-hero__shade {
+    background:
+      linear-gradient(180deg, rgba(10, 7, 5, 0.28) 0%, rgba(10, 7, 5, 0.42) 38%, rgba(10, 7, 5, 0.78) 100%),
+      radial-gradient(ellipse 70% 36% at 70% 12%, rgba(196, 142, 72, 0.12), transparent 72%);
+  }
+
+  .ak-hero.ak-hero--business .ak-hero__content {
+    width: 100%;
+    margin: 0;
+    padding: 36px 22px 40px;
+  }
+
+  .ak-hero.ak-hero--business .ak-hero__title {
+    max-width: 12ch;
+    font-size: clamp(36px, 11vw, 48px);
+  }
+
+  .ak-hero.ak-hero--business .ak-hero__actions {
+    width: 100%;
+  }
+
+  .ak-hero.ak-hero--business .ak-hero__btn {
+    flex: 1 1 180px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ak-hero.ak-hero--business .ak-hero__bg,
+  .ak-hero.ak-hero--business .ak-hero__eyebrow,
+  .ak-hero.ak-hero--business .ak-hero__title,
+  .ak-hero.ak-hero--business .ak-hero__subtitle,
+  .ak-hero.ak-hero--business .ak-hero__actions,
+  .ak-hero.ak-hero--business .ak-hero__btn {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+
+  .ak-hero.ak-hero--business .ak-hero__bg {
+    inset: 0;
+  }
+}

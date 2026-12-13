@@ -10,6 +10,7 @@ function AccountCard({
   description,
   buttonLabel,
   to,
+  state,
   onSelect,
 }) {
   return (
@@ -25,6 +26,7 @@ function AccountCard({
         <p className="ak-account-card__text">{description}</p>
         <Link
           to={to}
+          state={state}
           className="ak-account-card__button"
           onClick={onSelect}
         >

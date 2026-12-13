@@ -71,7 +71,44 @@ export function getCurrentUser() {
     country: user.country || 'DE',
     vatId: user.vatId || '',
     website: user.website || '',
+    billingStreet: user.billingStreet || '',
+    billingPostalCode: user.billingPostalCode || '',
+    billingCity: user.billingCity || '',
+    billingCountry: user.billingCountry || user.country || 'DE',
   }
+}
+
+/** Persist B2B profile fields in the demo store. Swap for a Supabase profile update later. */
+export function updateBusinessProfile(patch = {}) {
+  const session = getSession()
+  if (!session?.email || session.accountType !== 'b2b') return { ok: false, reason: 'auth' }
+  const store = readStore()
+  const key = String(session.email).toLowerCase()
+  const user = store.users?.[key]
+  if (!user || user.accountType !== 'b2b') return { ok: false, reason: 'auth' }
+  const fields = [
+    'companyName',
+    'businessType',
+    'vatId',
+    'website',
+    'contactName',
+    'phone',
+    'address',
+    'city',
+    'postalCode',
+    'country',
+    'billingStreet',
+    'billingPostalCode',
+    'billingCity',
+    'billingCountry',
+  ]
+  fields.forEach((field) => {
+    if (patch[field] !== undefined) user[field] = String(patch[field] ?? '').trim()
+  })
+  user.updatedAt = Date.now()
+  store.users[key] = user
+  writeStore(store)
+  return { ok: true, user: getCurrentUser() }
 }
 
 export function isLoggedIn() {

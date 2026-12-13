@@ -119,7 +119,7 @@ function WholesalePage() {
     if (AuthService.isB2BLoggedIn()) return true
     AuthService.setAccountType('b2b')
     AuthService.setPendingIntent({ next: nextPath })
-    navigate('/anmelden', { state: { next: nextPath, accountHint: 'b2b' } })
+    navigate('/konto-auswaehlen', { state: { next: nextPath } })
     return false
   }
 

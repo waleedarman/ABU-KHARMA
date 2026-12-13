@@ -1,9 +1,16 @@
-import { homeCollectionImages, siteImages } from '@ak-site/site-assets.js'
+import { siteImages } from '@ak-site/site-assets.js'
+import { ArrowRight, Droplet, Gift, Store } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { InventoryService, ProductService } from '../../services'
 import { useLanguage } from '../../i18n/LanguageContext'
 import './Shop.css'
+
+const shopCards = {
+  'qizha-paste': { image: '/images/collection-redesign/qizha.webp', icon: Store },
+  'black-seed-oil': { image: '/images/collection-redesign/black-seed-oil.webp', icon: Droplet },
+  'gift-set': { image: '/images/collection-redesign/qizha-gift-set.webp', icon: Gift },
+}
 
 function resolveCopy(product, t) {
   return {
@@ -92,39 +99,40 @@ function ShopPage() {
           <ul className="ak-shop-collection__grid">
             {filtered.map((product, index) => {
               const copy = resolveCopy(product, t)
+              const card = shopCards[product.id]
+              const Icon = card?.icon || Store
               return (
                 <li
                   key={product.id}
                   className="ak-shop-product"
                   style={{ animationDelay: `${index * 90}ms` }}
                 >
-                  <Link to={`/shop/${product.slug}`} className="ak-shop-product__media">
-                    <img
-                      src={homeCollectionImages[product.id] || product.photo}
-                      alt={product.sceneAlt || copy.name}
-                      className="ak-shop-product__img"
-                      style={{ objectPosition: 'center' }}
-                    />
-                    <span className="ak-shop-product__veil" aria-hidden="true" />
-                    <span className="ak-shop-product__peek">{t.shopDiscover}</span>
-                  </Link>
-                  <div className="ak-shop-product__meta">
+                  <Link to={`/shop/${product.slug}`} className="ak-shop-product__card">
+                    <span className="ak-shop-product__icon" aria-hidden="true">
+                      <Icon size={22} strokeWidth={1.9} />
+                    </span>
+                    <h2 className="ak-shop-product__title">{copy.name}</h2>
+                    <p className="ak-shop-product__desc">{copy.desc}</p>
                     {product.priceFrom ? (
                       <p className="ak-shop-product__price">
-                        {t.shopFrom} {product.priceFrom}
+                        <span>{t.shopFrom}</span>
+                        <strong>{product.priceFrom}</strong>
                       </p>
                     ) : null}
-                    <h2 className="ak-shop-product__title">
-                      <Link to={`/shop/${product.slug}`}>{copy.name}</Link>
-                    </h2>
-                    <p className="ak-shop-product__desc">{copy.desc}</p>
-                    <Link to={`/shop/${product.slug}`} className="ak-shop-product__cta">
-                      <span>{discoverLabel || t.shopDiscover}</span>
-                      <span className="ak-shop-product__cta-arrow" aria-hidden="true">
-                        {isRtl ? '←' : '→'}
+                    <span className="ak-shop-product__media">
+                      <img
+                        src={card?.image || product.photo}
+                        alt={product.sceneAlt || copy.name}
+                        className="ak-shop-product__img"
+                      />
+                    </span>
+                    <span className="ak-shop-product__action">
+                      <span className="ak-shop-product__arrow" aria-hidden="true">
+                        <ArrowRight size={15} strokeWidth={2.4} />
                       </span>
-                    </Link>
-                  </div>
+                      <span className="ak-shop-product__label">{discoverLabel || t.shopDiscover}</span>
+                    </span>
+                  </Link>
                 </li>
               )
             })}

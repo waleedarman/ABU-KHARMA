@@ -58,7 +58,7 @@ function WholesaleConfigurePage() {
     if (!AuthService.isB2BLoggedIn()) {
       AuthService.setAccountType('b2b')
       AuthService.setPendingIntent(intent)
-      navigate('/anmelden', { state: { next: '/unternehmen/kasse', intent, accountHint: 'b2b' } })
+      navigate('/konto-auswaehlen', { state: { next: '/unternehmen/kasse', intent } })
       return
     }
     navigate('/unternehmen/kasse', { state: intent.commercialCheckout })

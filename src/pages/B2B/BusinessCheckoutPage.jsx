@@ -46,9 +46,9 @@ function BusinessCheckoutPage() {
   if (!AuthService.isB2BLoggedIn()) {
     return (
       <Navigate
-        to="/anmelden"
+        to="/konto-auswaehlen"
         replace
-        state={{ next: '/unternehmen/kasse', intent: { commercialCheckout: config }, accountHint: 'b2b' }}
+        state={{ next: '/unternehmen/kasse', intent: { commercialCheckout: config } }}
       />
     )
   }

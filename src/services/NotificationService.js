@@ -98,6 +98,50 @@ export const NotificationService = {
     })
   },
 
+  notifyBusiness(businessKey, note) {
+    if (!businessKey) return null
+    return pushNote(businessKey, note)
+  },
+
+  listForBusiness(businessKey = customerKeyFromSession(getSession())) {
+    return this.listForCustomer(businessKey)
+  },
+
+  notifySupplier(supplierId, note) {
+    if (!supplierId) return null
+    const entry = {
+      id: `snote-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      supplierId,
+      read: false,
+      at: Date.now(),
+      ...note,
+    }
+    updateDb((db) => {
+      const list = Array.isArray(db.supplierNotifications) ? db.supplierNotifications : []
+      const exists = list.some(
+        (item) => item.supplierId === supplierId && item.type === entry.type && item.refId === entry.refId,
+      )
+      if (exists) return db
+      db.supplierNotifications = [entry, ...list].slice(0, 120)
+      return db
+    })
+    return entry
+  },
+
+  listForSupplier(supplierId) {
+    if (!supplierId) return []
+    return (getDb().supplierNotifications || []).filter((item) => item.supplierId === supplierId)
+  },
+
+  markSupplierRead(id, supplierId) {
+    updateDb((db) => {
+      db.supplierNotifications = (db.supplierNotifications || []).map((item) =>
+        item.id === id && item.supplierId === supplierId ? { ...item, read: true } : item,
+      )
+      return db
+    })
+  },
+
   notifyWelcomeReward(customerKey, percent) {
     pushNote(customerKey, {
       type: 'welcome-reward',

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAdminI18n } from './useAdminI18n'
-import { AdminService } from '../../services'
+import { AdminService, CommercialOrderService, WHOLESALE_PRODUCTS } from '../../services'
 import { getSizesForProduct } from '../../data/products'
 import { adminProductLabel, adminSizeLabel } from './adminLabels'
 import { DataTable, Modal, NoticeModal, Status } from './AdminUi'
@@ -11,12 +11,21 @@ function buildForm(product) {
   sizes.forEach((size) => {
     sizePrices[size.id] = size.priceValue ?? ''
   })
+  const wholesale = WHOLESALE_PRODUCTS.some((item) => item.id === product.id)
+  const cartonCapacities = {}
+  if (wholesale) {
+    const current = CommercialOrderService.getCartonCapacities().find((item) => item.productId === product.id)
+    sizes.forEach((size) => {
+      cartonCapacities[size.id] = current?.capacities?.[size.id] ?? ''
+    })
+  }
   return {
     name: product.name || '',
     shortDesc: product.shortDesc || '',
     details: product.details || '',
     active: product.active !== false,
     sizePrices,
+    cartonCapacities,
   }
 }
 
@@ -120,6 +129,17 @@ function AdminProductsPage() {
           error: true,
         })
         return
+      }
+      if (WHOLESALE_PRODUCTS.some((item) => item.id === selected.id)) {
+        const cartonResult = await CommercialOrderService.adminSaveCartonCapacities(selected.id, form.cartonCapacities)
+        if (!cartonResult.ok) {
+          setNotice({
+            title: t.adminNoticeError,
+            text: t.adminB2bCartonError,
+            error: true,
+          })
+          return
+        }
       }
       load()
     } finally {
@@ -323,6 +343,37 @@ function AdminProductsPage() {
                 })}
               </div>
             </section>
+
+            {WHOLESALE_PRODUCTS.some((item) => item.id === selected.id) ? (
+              <section className="ak-admin-order-detail__block">
+                <h3>{t.adminB2bCartonTitle}</h3>
+                <p>{t.adminB2bCartonLead}</p>
+                <div className="ak-admin-size-prices">
+                  {selectedSizes.map((size) => {
+                    const label = adminSizeLabel(size.id) !== '—' ? adminSizeLabel(size.id) : size.label
+                    return (
+                      <label key={`carton-${size.id}`} className="ak-admin-size-prices__row" htmlFor={`carton-${size.id}`}>
+                        <div>
+                          <strong>{label}</strong>
+                          <span>{size.label}</span>
+                        </div>
+                        <input
+                          id={`carton-${size.id}`}
+                          type="number"
+                          min="1"
+                          value={form.cartonCapacities?.[size.id] ?? ''}
+                          onChange={(e) => setForm((prev) => ({
+                            ...prev,
+                            cartonCapacities: { ...(prev.cartonCapacities || {}), [size.id]: e.target.value },
+                          }))}
+                          aria-label={`${label} ${t.adminB2bCartonTitle}`}
+                        />
+                      </label>
+                    )
+                  })}
+                </div>
+              </section>
+            ) : null}
           </div>
         ) : null}
       </Modal>

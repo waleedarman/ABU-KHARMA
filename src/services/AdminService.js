@@ -402,14 +402,10 @@ export const AdminService = {
     return CommercialOrderService.getById(id)
   },
 
-  async confirmB2BOrder(orderId, { finalUnitCents, agreedDeliveryDate } = {}) {
+  async confirmB2BOrder(orderId) {
     const gate = requireAdmin()
     if (!gate.ok) return gate
-    const result = await CommercialOrderService.adminConfirmOrder(orderId, {
-      finalUnitCents,
-      agreedDeliveryDate,
-      actor: actorName(),
-    })
+    const result = await CommercialOrderService.adminConfirmAgreement(orderId)
     if (result.ok) {
       updateDb((db) => {
         ensureAdminShape(db)

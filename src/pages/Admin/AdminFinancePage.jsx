@@ -7,6 +7,7 @@ import { DataTable, LoadingState, Modal, NoticeModal, Status } from './AdminUi'
 function invoiceStatusLabel(t, status) {
   const raw = String(status || '').toLowerCase()
   if (/bezahlt|paid|مدفوع/.test(raw)) return t.adminInvoiceStatusPaid
+  if (/due-demo|due_on_terms/.test(raw)) return t.adminInvoiceStatusDue
   if (/offen|open|unpaid|مفتوح/.test(raw)) return t.adminInvoiceStatusOpen
   if (/issued-demo|demo/.test(raw)) return t.adminInvoiceStatusDemo
   return status || '—'

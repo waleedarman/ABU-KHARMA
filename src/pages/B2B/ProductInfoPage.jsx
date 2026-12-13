@@ -1,61 +1,85 @@
+import { siteImages } from '@ak-site/site-assets.js'
+import { ArrowRight, Droplet, Gift, Store } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { useMemo } from 'react'
-import filteredPhoto from '@ak-shop/filtered-product.webp'
-import unfilteredPhoto from '@ak-shop/unfiltered-product.webp'
+import { CommercialOrderService } from '../../services'
 import { useLanguage } from '../../i18n/LanguageContext'
-import './B2BTheme.css'
+import '../Shop/Shop.css'
+
+const cardArt = {
+  'qizha-paste': { image: '/images/collection-redesign/qizha.webp', icon: Store },
+  'black-seed-oil': { image: '/images/collection-redesign/black-seed-oil.webp', icon: Droplet },
+  'gift-set': { image: '/images/collection-redesign/qizha-gift-set.webp', icon: Gift },
+}
 
 function ProductInfoPage() {
   const { t, isRtl } = useLanguage()
-
-  const blocks = useMemo(
-    () => [
-      {
-        title: t.b2bProductFilteredName,
-        photo: filteredPhoto,
-        points: [t.b2bInfoFiltered1, t.b2bInfoFiltered2],
-      },
-      {
-        title: t.b2bProductUnfilteredName,
-        photo: unfilteredPhoto,
-        points: [t.b2bInfoUnfiltered1, t.b2bInfoUnfiltered2],
-      },
-    ],
-    [t],
-  )
+  const products = CommercialOrderService.getProducts()
 
   return (
-    <main className="ak-b2b" dir={isRtl ? 'rtl' : 'ltr'}>
-      <div className="ak-b2b__shell">
-        <p className="ak-b2b__eyebrow">{t.b2bNavProductInfo}</p>
-        <h1 className="ak-b2b__title">{t.b2bPinfoTitle}</h1>
-        <p className="ak-b2b__lead">{t.b2bPinfoLead}</p>
-
-        <div className="ak-b2b-pinfo">
-          {blocks.map((block) => (
-            <article key={block.title} className="ak-b2b-pinfo__card">
-              <div className="ak-b2b-pinfo__media">
-                <img src={block.photo} alt="" />
-              </div>
-              <div className="ak-b2b-pinfo__body">
-                <h2>{block.title}</h2>
-                <ul className="ak-b2b-pinfo__list">
-                  {block.points.map((point) => (
-                    <li key={point}>{point}</li>
-                  ))}
-                </ul>
-                <div className="ak-b2b__actions">
-                  <Link to="/unternehmen/grosshandel" className="ak-b2b__btn ak-b2b__btn--primary">
-                    {t.b2bGoWholesale}
-                  </Link>
-                  <Link to="/unternehmen/grosshandel?intent=sample" className="ak-b2b__btn ak-b2b__btn--ghost">
-                    {t.b2bWhSvcSample}
-                  </Link>
-                </div>
-              </div>
-            </article>
-          ))}
+    <main className="ak-shop ak-shop--heritage" dir={isRtl ? 'rtl' : 'ltr'}>
+      <section className="ak-shop-intro" aria-label={t.b2bNavProducts}>
+        <img
+          src={siteImages['/images/products-v2/leaf-shadow.webp']}
+          alt=""
+          className="ak-shop-intro__leaf"
+          aria-hidden="true"
+        />
+        <div className="ak-shop-intro__inner">
+          <img
+            src={siteImages['/images/products-v2/heading-ornament.webp']}
+            alt=""
+            className="ak-shop-intro__ornament"
+            aria-hidden="true"
+          />
+          <h1 className="ak-shop-intro__title">{t.b2bCatalogTitle}</h1>
+          <p className="ak-shop-intro__text">{t.b2bCatalogBrowse}</p>
         </div>
+      </section>
+
+      <section className="ak-shop-collection" aria-label={t.b2bNavProducts}>
+        <ul className="ak-shop-collection__grid">
+          {products.map((product, index) => {
+            const art = cardArt[product.id]
+            const Icon = art?.icon || Store
+            return (
+              <li
+                key={product.id}
+                className="ak-shop-product"
+                style={{ animationDelay: `${index * 90}ms` }}
+              >
+                <Link to={`/unternehmen/produkte/${product.slug}`} className="ak-shop-product__card">
+                  <span className="ak-shop-product__icon" aria-hidden="true">
+                    <Icon size={22} strokeWidth={1.9} />
+                  </span>
+                  <h2 className="ak-shop-product__title">{t[product.nameKey]}</h2>
+                  <p className="ak-shop-product__desc">{t[product.shortKey]}</p>
+                  <p className="ak-shop-product__price">
+                    <span>{t.b2bCatalogMoq}</span>
+                    <strong>{product.rule.minUnits} {t.b2bFieldUnits}</strong>
+                  </p>
+                  <p className="ak-shop-product__desc">{t.b2bPriceAfterReview}</p>
+                  <span className="ak-shop-product__media">
+                    <img
+                      src={art?.image || product.catalog?.photo}
+                      alt={t[product.nameKey]}
+                      className="ak-shop-product__img"
+                    />
+                  </span>
+                  <span className="ak-shop-product__action">
+                    <span className="ak-shop-product__arrow" aria-hidden="true">
+                      <ArrowRight size={15} strokeWidth={2.4} />
+                    </span>
+                    <span className="ak-shop-product__label">{t.b2bCatalogOpen}</span>
+                  </span>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+
+      <div className="ak-shop-tatreez" aria-hidden="true">
+        <img src={siteImages['/images/products-v2/tatreez-border.webp']} alt="" />
       </div>
     </main>
   )

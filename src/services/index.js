@@ -14,12 +14,17 @@ export { CommercialOrderService } from './CommercialOrderService'
 export { CommercialLeadService, LEAD_STATUS, LEAD_STATUS_LABELS } from './CommercialLeadService'
 export { AIBusinessService } from './AIBusinessService'
 export { AdminAuth } from './AdminAuth'
+export { LogisticsAuth } from './LogisticsAuth'
 export { AdminService, getAdminSettings, getCatalogProduct } from './AdminService'
 export { ensureAdminDemoSeed, ADMIN_DEMO_SEED_VERSION } from './adminDemoSeed'
 export {
   COMMERCIAL_STATUS,
   COMMERCIAL_STATUS_LABELS,
   COMMERCIAL_FULFILLMENT_FLOW,
+  COMMERCIAL_STAGES,
+  commercialStageIndex,
+  estimateShippingCents,
+  quantityDiscountPercent,
   WHOLESALE_PRODUCTS,
   QUANTITY_PRESETS_L,
   QUANTITY_RULES,
@@ -28,4 +33,11 @@ export {
   centsToEuroLabel,
   estimateOrderCents,
   packagingCompatible,
+  commercialStatusLabel,
+  COMMERCIAL_RULES,
+  LOGISTICS_SUPPLIER,
+  LOGISTICS_SUPPLIERS,
+  PAYMENT_STATUS,
+  ORDERING_METHOD,
+  packingBreakdown,
 } from './wholesaleConfig'

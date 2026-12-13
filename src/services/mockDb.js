@@ -33,7 +33,13 @@ const defaultDb = () => ({
   companyNotes: {},
   b2cInvoices: {},
   customerNotifications: [],
-  meta: { version: 4 },
+  supplierNotifications: [],
+  logisticsQuoteRequests: {},
+  logisticsQuotations: {},
+  commercialAgreements: {},
+  paymentRecords: {},
+  b2bCartonCapacities: {},
+  meta: { version: 5 },
 })
 
 function readDb() {

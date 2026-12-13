@@ -260,6 +260,189 @@
   font-size: 13.5px;
 }
 
+.ak-auth-card--steps {
+  max-width: 560px;
+}
+
+.ak-auth-page--split .ak-auth-card--steps {
+  padding: 22px 28px 20px;
+}
+
+.ak-auth-page--split .ak-auth-card--steps .ak-auth-card__title {
+  font-size: clamp(28px, 2.6vw, 34px);
+}
+
+.ak-auth-page--split .ak-auth-card--steps .ak-auth-card__head {
+  margin-bottom: 12px;
+}
+
+.ak-auth-page--split .ak-auth-card--steps .ak-auth-card__form {
+  gap: 10px;
+}
+
+.ak-auth-page--split .ak-auth-card--steps .ak-auth-field__input,
+.ak-auth-page--split .ak-auth-card--steps .ak-auth-field__select,
+.ak-auth-page--split .ak-auth-card--steps .ak-auth-card__submit,
+.ak-auth-page--split .ak-auth-card--steps .ak-auth-card__back {
+  height: 44px;
+}
+
+.ak-auth-steps {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.ak-auth-steps::before,
+.ak-auth-steps::after {
+  content: '';
+  position: absolute;
+  top: 12px;
+  inset-inline-start: 16.66%;
+  height: 2px;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.ak-auth-steps::before {
+  inset-inline-end: 16.66%;
+  background: rgba(45, 66, 43, 0.16);
+}
+
+.ak-auth-steps::after {
+  width: var(--step-progress, 0%);
+  max-width: 66.68%;
+  background: rgba(45, 66, 43, 0.78);
+  transition: width 280ms ease;
+}
+
+.ak-auth-steps__item {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  color: var(--auth-muted);
+  text-align: center;
+}
+
+.ak-auth-steps__item span {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--auth-line);
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(255, 252, 247, 0.8);
+}
+
+.ak-auth-steps__item em {
+  font-style: normal;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.ak-auth-steps__item.is-current,
+.ak-auth-steps__item.is-done {
+  color: var(--auth-olive);
+}
+
+.ak-auth-steps__item.is-current span,
+.ak-auth-steps__item.is-done span {
+  border-color: var(--auth-olive);
+  background: var(--auth-olive);
+  color: #fff;
+}
+
+.ak-auth-card__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 10px;
+}
+
+.ak-auth-card__pair--even {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.ak-auth-page--split .ak-auth-card--compact {
+  padding: 16px 22px 14px;
+}
+
+.ak-auth-page--split .ak-auth-card--compact .ak-auth-card__ornament {
+  margin-bottom: 4px;
+}
+
+.ak-auth-page--split .ak-auth-card--compact .ak-auth-card__ornament .ak-auth-motif__emblem {
+  width: 32px;
+}
+
+.ak-auth-page--split .ak-auth-card--compact .ak-auth-card__head {
+  margin-bottom: 8px;
+}
+
+.ak-auth-page--split .ak-auth-card--compact .ak-auth-card__title {
+  font-size: 28px;
+}
+
+.ak-auth-page--split .ak-auth-card--compact .ak-auth-card__subtitle {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.ak-auth-page--split .ak-auth-card--compact .ak-auth-steps {
+  margin-bottom: 10px;
+}
+
+.ak-auth-page--split .ak-auth-card--compact .ak-auth-card__form {
+  gap: 8px;
+}
+
+.ak-auth-page--split .ak-auth-card--compact .ak-auth-field__label {
+  margin-bottom: 4px;
+  font-size: 12.5px;
+}
+
+.ak-auth-page--split .ak-auth-card--compact .ak-auth-field__input,
+.ak-auth-page--split .ak-auth-card--compact .ak-auth-field__select,
+.ak-auth-page--split .ak-auth-card--compact .ak-auth-card__submit,
+.ak-auth-page--split .ak-auth-card--compact .ak-auth-card__back {
+  height: 40px;
+}
+
+.ak-auth-page--split .ak-auth-card--compact .ak-auth-card__footer {
+  margin-top: 10px;
+}
+
+.ak-auth-card__step-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.ak-auth-card__back {
+  min-width: 96px;
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--auth-line);
+  border-radius: 10px;
+  background: rgba(255, 252, 247, 0.9);
+  color: var(--auth-olive);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ak-auth-card__step-actions .ak-auth-card__submit {
+  flex: 1;
+}
+
 .ak-auth-page--stack .ak-auth-brand-mini__logo {
   width: clamp(100px, 14vw, 128px);
 }
@@ -688,7 +871,8 @@
     font-size: 34px;
   }
 
-  .ak-auth-card__form--two {
+  .ak-auth-card__form--two,
+  .ak-auth-card__pair {
     grid-template-columns: 1fr;
   }
 }

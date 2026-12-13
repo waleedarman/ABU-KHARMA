@@ -192,7 +192,7 @@ function RegisterB2CPage() {
         </button>
 
         <p className="ak-auth-card__footer">
-          {t.haveAccount} <Link to="/anmelden">{t.signIn}</Link>
+          {t.haveAccount} <Link to="/anmelden" state={{ accountHint: 'b2c' }}>{t.signIn}</Link>
         </p>
       </section>
     </AuthLayout>

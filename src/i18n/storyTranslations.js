@@ -1,16 +1,23 @@
 /** Unsere Geschichte (home / story) — hero, sections, welcome-game modals. */
 
 export const storyDe = {
-  storyHeroEyebrow: 'ABU KHARMA – NABLUS SEIT 1918',
-  storyHeroTitleLine1: 'Tradition zum Genießen.',
-  storyHeroTitleLine2: '',
-  storyHeroSubtitle: 'Palästinensische Spezialitäten aus Nablus. Seit 1918.',
+  storyHeroEyebrow: 'ABU KHARMA — SEIT 1918',
+  storyHeroTitleLine1: 'Tradition aus',
+  storyHeroTitleLine2: 'Nablus. Seit 1918.',
+  storyHeroSubtitle: 'Eine Familiengeschichte von Handwerk, Herkunft und Qualität – neu interpretiert für heute.',
   storyHeroShopCta: 'Jetzt einkaufen',
+  storyHeroStoryCta: 'Unsere Geschichte',
   storyHeroBusinessCta: 'Für Unternehmen',
   storyHeroWholesaleCta: 'Zum Großhandel',
   storyHeroFeatNatural: '100 % natürlich',
   storyHeroFeatTradition: 'Tradition seit 1918',
   storyHeroFeatOrigin: 'Aus Nablus, Palästina',
+  storyBizHeroEyebrow: 'ABU KHARMA — SEIT 1918',
+  storyBizHeroTitle: 'Tradition, die man schmeckt.',
+  storyBizHeroSubtitle:
+    'Entdecken Sie besondere Spezialitäten aus Palästina – von aromatischer Qizha bis hin zu hochwertigem Schwarzkümmelöl.',
+  storyBizHeroProductsCta: 'Produkte entdecken',
+  storyBizHeroRequestCta: 'Geschäftsanfrage starten',
 
   storyHeritageEyebrow: 'Abu Kharma – Seit 1918',
   storyHeritageTitle: 'Unsere Wurzeln in Nablus',
@@ -176,16 +183,23 @@ export const storyDe = {
 }
 
 export const storyEn = {
-  storyHeroEyebrow: 'ABU KHARMA – NABLUS SINCE 1918',
-  storyHeroTitleLine1: 'Tradition to enjoy.',
-  storyHeroTitleLine2: '',
-  storyHeroSubtitle: 'Palestinian specialties from Nablus. Since 1918.',
+  storyHeroEyebrow: 'ABU KHARMA — SINCE 1918',
+  storyHeroTitleLine1: 'Tradition from',
+  storyHeroTitleLine2: 'Nablus. Since 1918.',
+  storyHeroSubtitle: 'A family story of craft, origin, and quality — reinterpreted for today.',
   storyHeroShopCta: 'Shop now',
+  storyHeroStoryCta: 'Our story',
   storyHeroBusinessCta: 'For business',
   storyHeroWholesaleCta: 'Wholesale',
   storyHeroFeatNatural: '100% natural',
   storyHeroFeatTradition: 'Tradition since 1918',
   storyHeroFeatOrigin: 'From Nablus, Palestine',
+  storyBizHeroEyebrow: 'ABU KHARMA — SINCE 1918',
+  storyBizHeroTitle: 'Tradition you can taste.',
+  storyBizHeroSubtitle:
+    'Discover distinctive specialties from Palestine — from aromatic Qizha to fine black seed oil.',
+  storyBizHeroProductsCta: 'Discover products',
+  storyBizHeroRequestCta: 'Start a business inquiry',
 
   storyHeritageEyebrow: 'Abu Kharma – Since 1918',
   storyHeritageTitle: 'Our roots in Nablus',
@@ -349,16 +363,23 @@ export const storyEn = {
 }
 
 export const storyAr = {
-  storyHeroEyebrow: 'أبو خرمة – نابلس منذ 1918',
-  storyHeroTitleLine1: 'تقليد للنذوق.',
-  storyHeroTitleLine2: '',
-  storyHeroSubtitle: 'تخصصات فلسطينية من نابلس. منذ 1918.',
+  storyHeroEyebrow: 'أبو خرمة — منذ 1918',
+  storyHeroTitleLine1: 'تقليد من',
+  storyHeroTitleLine2: 'نابلس. منذ 1918.',
+  storyHeroSubtitle: 'حكاية عائلة عن الحرفة والأصل والجودة، بصياغة جديدة لليوم.',
   storyHeroShopCta: 'تسوق الآن',
+  storyHeroStoryCta: 'قصتنا',
   storyHeroBusinessCta: 'للشركات',
   storyHeroWholesaleCta: 'الجملة',
   storyHeroFeatNatural: '100٪ طبيعي',
   storyHeroFeatTradition: 'تقليد منذ 1918',
   storyHeroFeatOrigin: 'من نابلس، فلسطين',
+  storyBizHeroEyebrow: 'أبو خرمة — منذ 1918',
+  storyBizHeroTitle: 'تقليد يُذاق.',
+  storyBizHeroSubtitle:
+    'اكتشفوا تخصصات فلسطينية مميزة — من القزحة العطرية إلى زيت الحبة السوداء الفاخر.',
+  storyBizHeroProductsCta: 'اكتشف المنتجات',
+  storyBizHeroRequestCta: 'ابدأ طلب عمل',
 
   storyHeritageEyebrow: 'أبو خرمة – منذ 1918',
   storyHeritageTitle: 'جذورنا في نابلس',

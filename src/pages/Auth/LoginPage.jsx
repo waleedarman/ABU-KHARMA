@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import iconEmail from '@ak-login/icon-email.png'
 import iconGoogle from '@ak-login/icon-google.png'
 import AuthLayout, { MotifDivider } from './AuthLayout'
 import PasswordField from './components/PasswordField'
 import { useLanguage } from '../../i18n/LanguageContext'
-import { getAccountType, mockAuth } from '../../auth/mockAuth'
+import { getAccountType, mockAuth, signOut } from '../../auth/mockAuth'
 import { isValidEmail } from '../../auth/validation'
 import { AuthService, GameService } from '../../services'
 
@@ -29,7 +29,7 @@ function resolveNextAfterLogin({ user, nextPath, pending, eligible }) {
   if (pending?.checkout) {
     return { path: '/bestellung', state: pending.checkout }
   }
-  if (nextPath && nextPath !== '/unsere-geschichte') {
+  if (nextPath && nextPath !== '/unsere-geschichte' && !nextPath.startsWith('/unternehmen')) {
     return { path: nextPath }
   }
 
@@ -44,6 +44,10 @@ function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const nextPath = typeof location.state?.next === 'string' ? location.state.next : null
+  const accountHint = location.state?.accountHint === 'b2b' || location.state?.accountHint === 'b2c'
+    ? location.state.accountHint
+    : null
+  const businessLogin = accountHint === 'b2b'
 
   useEffect(() => {
     if (!location.state?.intent) return
@@ -71,6 +75,11 @@ function LoginPage() {
     setError('')
     try {
       const { user } = await mockAuth.signIn({ email, password, remember: true })
+      if (accountHint && user?.accountType !== accountHint) {
+        signOut()
+        setError(t.wrongAccountType)
+        return
+      }
       const pending = AuthService.peekPendingIntent()
       const eligible =
         user?.accountType === 'b2c' || getAccountType() === 'b2c'
@@ -109,6 +118,10 @@ function LoginPage() {
     }
   }
 
+  if (!accountHint) {
+    return <Navigate to="/konto-auswaehlen" replace state={location.state || null} />
+  }
+
   return (
     <AuthLayout variant="split">
       <section className="ak-auth-card" aria-labelledby="auth-login-title">
@@ -120,7 +133,7 @@ function LoginPage() {
           <h1 id="auth-login-title" className="ak-auth-card__title">
             {t.loginTitle}
           </h1>
-          <p className="ak-auth-card__subtitle">{t.loginSubtitle}</p>
+          <p className="ak-auth-card__subtitle">{businessLogin ? t.loginSubtitleB2B : t.loginSubtitle}</p>
         </header>
 
         <form className="ak-auth-card__form" onSubmit={handleSubmit} noValidate>
@@ -180,7 +193,9 @@ function LoginPage() {
 
         <p className="ak-auth-card__footer">
           {t.noAccountShort || t.noAccount}{' '}
-          <Link to="/registrieren/privat">{t.createAccount}</Link>
+          <Link to={businessLogin ? '/registrieren/unternehmen' : '/registrieren/privat'}>{t.createAccount}</Link>
+          <br />
+          <Link to="/konto-auswaehlen" state={location.state}>{t.chooseAccountType}</Link>
         </p>
       </section>
     </AuthLayout>

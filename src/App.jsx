@@ -23,13 +23,21 @@ import DemoAdminLogin from './pages/Demo/DemoAdminLogin'
 import AiChatPage from './pages/AiChat/AiChatPage'
 import LoyaltyPage from './pages/Loyalty/LoyaltyPage'
 import B2BLayout from './pages/B2B/B2BLayout'
-import WholesalePage from './pages/B2B/WholesalePage'
-import BusinessCheckoutPage from './pages/B2B/BusinessCheckoutPage'
-import BusinessConfirmationPage from './pages/B2B/BusinessConfirmationPage'
-import BusinessTrackingPage from './pages/B2B/BusinessTrackingPage'
+import BusinessHomePage from './pages/B2B/BusinessHomePage'
+import BusinessDocumentsPage from './pages/B2B/BusinessDocumentsPage'
 import BusinessAccountPage from './pages/B2B/BusinessAccountPage'
-import BusinessAiAdvisorPage from './pages/B2B/BusinessAiAdvisorPage'
 import ProductInfoPage from './pages/B2B/ProductInfoPage'
+import B2BProductDetailPage from './pages/B2B/B2BProductDetailPage'
+import BusinessDashboardPage from './pages/B2B/BusinessDashboardPage'
+import CommercialRequestPage from './pages/B2B/CommercialRequestPage'
+import CommercialOffersPage from './pages/B2B/CommercialOffersPage'
+import CommercialOrdersPage from './pages/B2B/CommercialOrdersPage'
+import CommercialOrderDetailPage from './pages/B2B/CommercialOrderDetailPage'
+import {
+  BusinessAgreementsPage,
+  BusinessInvoicesPage,
+  BusinessShipmentsPage,
+} from './pages/B2B/BusinessRecordsPages'
 import AdminLayout from './pages/Admin/AdminLayout'
 import AdminLoginPage from './pages/Admin/AdminLoginPage'
 import AdminOverviewPage from './pages/Admin/AdminOverviewPage'
@@ -139,15 +147,26 @@ function App() {
         </Route>
 
         <Route path="/unternehmen" element={<B2BLayout />}>
-          <Route index element={<UnsereGeschichte />} />
-          <Route path="grosshandel" element={<WholesalePage />} />
-          <Route path="produktinformationen" element={<ProductInfoPage />} />
-          <Route path="bestellen/:slug" element={<Navigate to="/unternehmen/grosshandel" replace />} />
-          <Route path="kasse" element={<BusinessCheckoutPage />} />
-          <Route path="bestaetigung/:orderId" element={<BusinessConfirmationPage />} />
-          <Route path="verfolgen/:orderId" element={<BusinessTrackingPage />} />
+          <Route index element={<BusinessHomePage />} />
+          <Route path="dashboard" element={<BusinessDashboardPage />} />
+          <Route path="produkte" element={<ProductInfoPage />} />
+          <Route path="produkte/:slug" element={<B2BProductDetailPage />} />
+          <Route path="produktinformationen" element={<Navigate to="/unternehmen/produkte" replace />} />
+          <Route path="anfrage" element={<CommercialRequestPage />} />
+          <Route path="angebote" element={<CommercialOffersPage />} />
+          <Route path="auftraege" element={<CommercialOrdersPage />} />
+          <Route path="auftraege/:orderId" element={<CommercialOrderDetailPage />} />
+          <Route path="dokumente" element={<BusinessDocumentsPage />} />
+          <Route path="vereinbarungen" element={<BusinessAgreementsPage />} />
+          <Route path="sendungen" element={<BusinessShipmentsPage />} />
+          <Route path="rechnungen" element={<BusinessInvoicesPage />} />
+          <Route path="grosshandel" element={<Navigate to="/unternehmen/anfrage" replace />} />
+          <Route path="bestellen/:slug" element={<Navigate to="/unternehmen/anfrage" replace />} />
+          <Route path="kasse" element={<Navigate to="/unternehmen/anfrage" replace />} />
+          <Route path="bestaetigung/:orderId" element={<Navigate to="/unternehmen/auftraege" replace />} />
+          <Route path="verfolgen/:orderId" element={<Navigate to="/unternehmen/auftraege" replace />} />
           <Route path="konto" element={<BusinessAccountPage />} />
-          <Route path="ki-berater" element={<BusinessAiAdvisorPage />} />
+          <Route path="ki-berater" element={<Navigate to="/unternehmen/dashboard" replace />} />
         </Route>
 
         <Route element={<MainLayout />}>

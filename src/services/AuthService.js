@@ -5,6 +5,7 @@ import {
   isB2CLoggedIn,
   mockAuth,
   setAccountType,
+  updateBusinessProfile,
   signOut,
 } from '../auth/mockAuth'
 
@@ -13,6 +14,7 @@ const PENDING_KEY = 'abu-kharma-auth-pending'
 export const AuthService = {
   getSession,
   getCurrentUser,
+  updateBusinessProfile,
   isB2CLoggedIn,
   isB2BLoggedIn,
   setAccountType,
@@ -20,6 +22,7 @@ export const AuthService = {
   signIn: (payload) => mockAuth.signIn(payload),
   signUpB2C: (payload) => mockAuth.signUpB2C(payload),
   signUpB2B: (payload) => mockAuth.signUpB2B(payload),
+  updateBusinessProfile,
 
   requireB2B(intent) {
     if (isB2BLoggedIn()) return { ok: true, session: getSession() }
@@ -27,7 +30,7 @@ export const AuthService = {
     this.setPendingIntent(intent)
     return {
       ok: false,
-      redirectTo: '/anmelden',
+      redirectTo: '/konto-auswaehlen',
       state: { next: intent?.next || '/unternehmen/konto', intent, accountHint: 'b2b' },
     }
   },
@@ -65,7 +68,7 @@ export const AuthService = {
     this.setPendingIntent(intent)
     return {
       ok: false,
-      redirectTo: '/anmelden',
+      redirectTo: '/konto-auswaehlen',
       state: { next: intent?.next || '/konto', intent },
     }
   },

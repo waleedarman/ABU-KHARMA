@@ -1,0 +1,515 @@
+.ak-req {
+  width: min(1180px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 16px 0 28px;
+  color: #3c2018;
+}
+
+.ak-req__crumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  color: #8a7468;
+  font-size: 13px;
+}
+
+.ak-req__crumb a {
+  color: #6b5348;
+  text-decoration: none;
+}
+
+.ak-req__crumb span {
+  color: #3c2018;
+}
+
+.ak-req__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.ak-req__head h1 {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 32px;
+  font-weight: 600;
+  color: #791326;
+}
+
+.ak-req__head p {
+  margin: 4px 0 0;
+  color: #6b5348;
+  font-size: 13px;
+}
+
+.ak-req__meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #6b5348;
+  font-size: 13px;
+}
+
+.ak-req__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #f6efe4;
+  color: #791326;
+  font-weight: 700;
+}
+
+.ak-req__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(260px, 0.8fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.ak-req__card,
+.ak-req__pay {
+  border: 1px solid #e4d3bf;
+  border-radius: 10px;
+  background: #fffdf8;
+}
+
+.ak-req__card {
+  padding: 14px 16px 12px;
+}
+
+.ak-req__card h2,
+.ak-req__pay strong {
+  margin: 0 0 10px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 18px;
+  color: #791326;
+}
+
+.ak-req__card table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ak-req__card th {
+  padding: 8px 8px;
+  background: #f6efe4;
+  color: #6b5348;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: start;
+}
+
+.ak-req__card td {
+  padding: 10px 8px;
+  border-bottom: 1px solid #efe4d6;
+  font-size: 13px;
+  vertical-align: middle;
+}
+
+.ak-req__products td:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ak-req__card td img {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #f7f1e8;
+}
+
+.ak-req__card td strong {
+  display: block;
+  color: #791326;
+}
+
+.ak-req__card td small {
+  display: block;
+  margin-top: 2px;
+  color: #6b5348;
+  font-size: 12px;
+}
+
+.ak-req__totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 8px;
+  border-radius: 8px;
+  background: #f6efe4;
+}
+
+.ak-req__totals div,
+.ak-req__order div {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 2px 8px;
+  align-items: center;
+}
+
+.ak-req__totals svg,
+.ak-req__order svg {
+  grid-row: span 2;
+  color: #b88b45;
+}
+
+.ak-req__totals span,
+.ak-req__order span {
+  color: #6b5348;
+  font-size: 12px;
+}
+
+.ak-req__totals strong,
+.ak-req__order strong {
+  color: #791326;
+  font-size: 18px;
+}
+
+.ak-req__order {
+  margin-top: 12px;
+}
+
+.ak-req__order h2 {
+  margin-bottom: 12px;
+}
+
+.ak-req__order {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 18px;
+}
+
+.ak-req__order h2 {
+  grid-column: 1 / -1;
+}
+
+.ak-req__order strong {
+  font-size: 14px;
+}
+
+.ak-req__progress {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ak-req__progress li {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 10px;
+  position: relative;
+  padding-bottom: 16px;
+}
+
+.ak-req__progress li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 17px;
+  top: 36px;
+  bottom: 0;
+  width: 1px;
+  background: #e0d0bc;
+}
+
+.ak-req__progress li > span {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid #e0d0bc;
+  background: #fff;
+  color: #8a7468;
+  display: grid;
+  place-items: center;
+}
+
+.ak-req__progress li.is-current > span,
+.ak-req__progress li.is-done > span {
+  background: #791326;
+  border-color: #791326;
+  color: #faf3e8;
+}
+
+.ak-req__progress li.is-current > div {
+  margin: -6px -8px 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: #f8f1f2;
+}
+
+.ak-req__progress strong {
+  display: block;
+  color: #791326;
+  font-size: 14px;
+}
+
+.ak-req__progress p,
+.ak-req__pay p {
+  margin: 2px 0 0;
+  color: #6b5348;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.ak-req__progress a {
+  color: #791326;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ak-req__pay {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  background: #f6efe4;
+}
+
+.ak-req__pay svg {
+  color: #b88b45;
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.ak-req__pay strong {
+  display: block;
+  margin: 0;
+  font-size: 15px;
+}
+
+.ak-req__stage {
+  margin-top: 12px;
+}
+
+.ak-req__lead {
+  margin: 0 0 10px;
+  color: #6b5348;
+  font-size: 13px;
+}
+
+.ak-req__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin: 10px 0 0;
+}
+
+.ak-req__facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid #efe4d6;
+}
+
+.ak-req__facts dt {
+  color: #6b5348;
+  font-size: 12px;
+}
+
+.ak-req__facts dd {
+  margin: 0;
+  color: #791326;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ak-req__history h3 {
+  margin: 12px 0 6px;
+  color: #791326;
+  font-size: 14px;
+}
+
+.ak-req__history ol,
+.ak-req__events {
+  margin: 0;
+  padding-inline-start: 18px;
+  color: #6b5348;
+  font-size: 13px;
+}
+
+.ak-req__history li,
+.ak-req__events li {
+  margin: 0 0 4px;
+}
+
+.ak-req .ak-contract {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.ak-req .ak-contract h2 {
+  margin: 0 0 8px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 18px;
+  color: #791326;
+}
+
+.ak-req .ak-ops__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ak-req .ak-ops__table th,
+.ak-req .ak-ops__table td {
+  padding: 8px 6px;
+  border-bottom: 1px solid #efe4d6;
+  text-align: start;
+  font-size: 13px;
+}
+
+.ak-req .ak-ops__table td:first-child {
+  display: table-cell;
+}
+
+.ak-req .ak-ops__meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 16px;
+  margin: 10px 0;
+}
+
+.ak-req .ak-ops__meta div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ak-req .ak-ops__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ak-req .ak-ops__btn {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #791326;
+  border-radius: 8px;
+  background: #791326;
+  color: #faf3e8;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ak-req .ak-ops__btn--ghost {
+  background: #fff;
+  color: #791326;
+}
+
+.ak-req__next {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-inline-start: 3px solid #b88b45;
+  background: #fffdf8;
+  font-size: 13px;
+}
+
+.ak-req__next span {
+  display: block;
+  color: #791326;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ak-req__fold {
+  margin: 0 0 10px;
+  padding: 8px 0;
+  border-top: 1px solid #eadccb;
+}
+
+.ak-req__fold summary {
+  cursor: pointer;
+  color: #791326;
+  font-weight: 700;
+}
+
+.ak-req__back,
+.ak-req__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  margin-top: 14px;
+  padding: 0 14px;
+  border: 1px solid #791326;
+  border-radius: 8px;
+  background: #fff;
+  color: #791326;
+  text-decoration: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ak-req__btn {
+  background: #791326;
+  color: #faf3e8;
+}
+
+.ak-req__btn--ghost {
+  background: #fff;
+  color: #791326;
+}
+
+.ak-req__stack,
+.ak-req__actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ak-req__actions--row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ak-req textarea {
+  width: 100%;
+  border: 1px solid #e0d2c2;
+  border-radius: 6px;
+  padding: 8px;
+  font: inherit;
+}
+
+.ak-req__error,
+.ak-req__hint {
+  color: #791326;
+}
+
+.ak-req[dir='rtl'] .ak-req__crumb svg {
+  transform: scaleX(-1);
+}
+
+@media (max-width: 900px) {
+  .ak-req__layout,
+  .ak-req__head,
+  .ak-req__totals,
+  .ak-req__order,
+  .ak-req__facts,
+  .ak-req .ak-ops__meta {
+    grid-template-columns: 1fr;
+  }
+
+  .ak-req__head,
+  .ak-req__meta {
+    display: grid;
+  }
+
+  .ak-req__card {
+    overflow-x: auto;
+  }
+}

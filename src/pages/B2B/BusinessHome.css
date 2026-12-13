@@ -1,0 +1,10 @@
+.ak-b2b--home .ak-b2b-refnav {
+  background: rgba(241, 216, 186, 0.96);
+  border-bottom-color: #e0c7a8;
+}
+
+.ak-b2b--home .ak-b2b-refnav__lang ul,
+.ak-b2b--home .ak-b2b-nav__menu,
+.ak-b2b--home .ak-b2b-notify {
+  background: #f6e6d0;
+}

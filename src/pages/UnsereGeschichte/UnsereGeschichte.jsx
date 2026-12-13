@@ -8,11 +8,13 @@ import PathToGermany from './PathToGermany'
 import ForBusiness from './ForBusiness'
 import RecipesAi from './RecipesAi'
 import FaqSection from './FaqSection'
+import SectionDivider from './SectionDivider'
 import WelcomeGameInvite from './WelcomeGameInvite'
 import WelcomeGameReward from './WelcomeGameReward'
 import { AuthService, GameService } from '../../services'
 import { useLanguage } from '../../i18n/LanguageContext'
 import './UnsereGeschichte.css'
+import './HeroHome.css'
 
 const INVITE_DISMISS_KEY = 'abu-kharma-game-invite-dismissed'
 
@@ -123,12 +125,19 @@ function UnsereGeschichte() {
   return (
     <main className="ak-story-page" dir={isRtl ? 'rtl' : 'ltr'}>
       <Hero />
+      <SectionDivider />
       <Products />
+      <SectionDivider />
       <DiscoverQizha />
+      <SectionDivider />
       <Heritage />
+      <SectionDivider />
       <PathToGermany />
+      <SectionDivider />
       <ForBusiness />
+      <SectionDivider />
       <RecipesAi />
+      <SectionDivider />
       <FaqSection />
       {reward ? (
         <WelcomeGameReward

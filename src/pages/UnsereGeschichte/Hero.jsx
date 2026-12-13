@@ -1,62 +1,78 @@
-import { useMemo } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import heroBackground from '@ak-home/hero-background.webp'
-import iconLeaf from '@ak-home/hero-leaf.png'
-import iconQuality from '@ak-home/hero-quality.png'
-import iconPin from '@ak-home/hero-pin.png'
+import homeHero from '@ak-home/home-hero-nablus.jpg'
+import b2bHeroStill from '@ak-home/b2b-hero-still.jpg'
+import tatreezMotif from '../../assets/site-images/auth/tatreez-motif.png'
 import { useLanguage } from '../../i18n/LanguageContext'
+import './HeroBusiness.css'
+import './HeroHome.css'
 
 function Hero() {
   const { t, isRtl } = useLanguage()
   const { pathname } = useLocation()
   const onBusinessHome = pathname === '/unternehmen' || pathname === '/unternehmen/'
-  const businessCta = onBusinessHome ? '/unternehmen/grosshandel' : '/unternehmen'
-  const businessLabel = onBusinessHome ? t.storyHeroWholesaleCta : t.storyHeroBusinessCta
 
-  const features = useMemo(
-    () => [
-      { icon: iconLeaf, label: t.storyHeroFeatNatural },
-      { icon: iconQuality, label: t.storyHeroFeatTradition },
-      { icon: iconPin, label: t.storyHeroFeatOrigin },
-    ],
-    [t],
-  )
+  if (onBusinessHome) {
+    return (
+      <section id="geschichte" className="ak-hero ak-hero--business" aria-labelledby="ak-hero-title" dir={isRtl ? 'rtl' : 'ltr'}>
+        <div
+          className="ak-hero__bg"
+          style={{ backgroundImage: `url(${b2bHeroStill})` }}
+          aria-hidden="true"
+        />
+        <div className="ak-hero__scrim" aria-hidden="true" />
+        <div className="ak-hero__shade" aria-hidden="true" />
+
+        <div className="ak-hero__content">
+          <p className="ak-hero__eyebrow">{t.storyBizHeroEyebrow}</p>
+          <h1 id="ak-hero-title" className="ak-hero__title">{t.storyBizHeroTitle}</h1>
+          <p className="ak-hero__subtitle">{t.storyBizHeroSubtitle}</p>
+          <div className="ak-hero__actions">
+            <Link to="/unternehmen/produkte" className="ak-hero__btn ak-hero__btn--primary">
+              {t.storyBizHeroProductsCta}
+            </Link>
+            <Link to="/unternehmen/anfrage" className="ak-hero__btn ak-hero__btn--secondary">
+              {t.storyBizHeroRequestCta}
+            </Link>
+          </div>
+        </div>
+      </section>
+    )
+  }
 
   return (
-    <section id="geschichte" className="ak-hero" aria-labelledby="ak-hero-title" dir={isRtl ? 'rtl' : 'ltr'}>
-      <img src={heroBackground} alt="" className="ak-hero__bg" aria-hidden="true" />
-      <div className="ak-hero__scrim" aria-hidden="true" />
+    <section id="geschichte" className="ak-hero ak-hero--home" aria-labelledby="ak-hero-title" dir={isRtl ? 'rtl' : 'ltr'}>
+      <img
+        src={homeHero}
+        alt=""
+        className="ak-hero__bg"
+        aria-hidden="true"
+        loading="eager"
+        fetchPriority="high"
+        decoding="async"
+      />
 
       <div className="ak-hero__content">
         <p className="ak-hero__eyebrow">{t.storyHeroEyebrow}</p>
         <h1 id="ak-hero-title" className="ak-hero__title">
           {t.storyHeroTitleLine1}
-          {t.storyHeroTitleLine2 ? (
-            <>
-              <br />
-              {t.storyHeroTitleLine2}
-            </>
-          ) : null}
+          <br />
+          {t.storyHeroTitleLine2}
         </h1>
+        <div className="ak-hero__rule" aria-hidden="true">
+          <span />
+          <img src={tatreezMotif} alt="" />
+          <span />
+        </div>
         <p className="ak-hero__subtitle">{t.storyHeroSubtitle}</p>
 
         <div className="ak-hero__actions">
-          <Link to="/shop" className="ak-hero__btn ak-hero__btn--primary">
-            {t.storyHeroShopCta}
+          <Link to="/unsere-geschichte" className="ak-hero__btn ak-hero__btn--primary">
+            {t.storyHeroStoryCta}
           </Link>
-          <Link to={businessCta} className="ak-hero__btn ak-hero__btn--secondary">
-            {businessLabel}
+          <Link to="/unternehmen" className="ak-hero__btn ak-hero__btn--secondary">
+            {t.storyHeroBusinessCta}
           </Link>
         </div>
-
-        <ul className="ak-hero__features">
-          {features.map((item) => (
-            <li key={item.label} className="ak-hero__feature">
-              <img src={item.icon} alt="" className="ak-hero__feature-icon" />
-              <span>{item.label}</span>
-            </li>
-          ))}
-        </ul>
       </div>
     </section>
   )

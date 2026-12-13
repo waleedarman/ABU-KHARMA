@@ -107,7 +107,7 @@ function advisorPathWithPrompt(basePath, prompt) {
 function RecipesAi() {
   const { t, isRtl } = useLanguage()
   const { pathname } = useLocation()
-  const advisorTo = pathname.startsWith('/unternehmen') ? '/unternehmen/ki-berater' : '/ki-assistent'
+  const advisorTo = pathname.startsWith('/unternehmen') ? '/unternehmen/anfrage' : '/ki-assistent'
 
   const features = [
     { icon: <IconChef />, label: t.storyRecipesFeature1 },

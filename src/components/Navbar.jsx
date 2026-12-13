@@ -94,7 +94,7 @@ function Navbar() {
   function handleSignOut() {
     signOut()
     setMenuOpen(false)
-    navigate('/anmelden')
+    navigate('/konto-auswaehlen')
   }
 
   function handleSearch(event) {
@@ -240,7 +240,7 @@ function Navbar() {
                 ) : null}
               </>
             ) : (
-              <Link to="/anmelden" className="ak-navbar__icon-btn" aria-label={t.navSignIn}>
+              <Link to="/konto-auswaehlen" className="ak-navbar__icon-btn" aria-label={t.navSignIn}>
                 <IconUser />
               </Link>
             )}

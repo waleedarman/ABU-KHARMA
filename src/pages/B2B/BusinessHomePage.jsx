@@ -1,71 +1,53 @@
-import { Link } from 'react-router-dom'
-import packaging from '@ak-home/business-packaging.png'
-import './B2BTheme.css'
+import { useEffect } from 'react'
+import { useLocation } from 'react-router-dom'
+import BusinessHero from './BusinessHero'
+import BusinessCollection from './BusinessCollection'
+import BusinessDiscoverQizha from './BusinessDiscoverQizha'
+import BusinessForBusiness from './BusinessForBusiness'
+import Heritage from '../UnsereGeschichte/Heritage'
+import PathToGermany from '../UnsereGeschichte/PathToGermany'
+import RecipesAi from '../UnsereGeschichte/RecipesAi'
+import FaqSection from '../UnsereGeschichte/FaqSection'
+import SectionDivider from '../UnsereGeschichte/SectionDivider'
+import { useLanguage } from '../../i18n/LanguageContext'
+import '../UnsereGeschichte/UnsereGeschichte.css'
+import '../UnsereGeschichte/HeroHome.css'
+import './BusinessHome.css'
 
 function BusinessHomePage() {
+  const { isRtl } = useLanguage()
+  const { hash } = useLocation()
+
+  useEffect(() => {
+    if (!hash) {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+    const target = document.getElementById(hash.replace('#', ''))
+    if (target) {
+      requestAnimationFrame(() => {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      })
+    }
+  }, [hash])
+
   return (
-    <main className="ak-b2b">
-      <div className="ak-b2b__shell">
-        <section className="ak-b2b-hero" aria-labelledby="b2b-home-title">
-          <div>
-            <p className="ak-b2b__eyebrow">Abu Kharma Business</p>
-            <h1 id="b2b-home-title" className="ak-b2b__title">
-              Schwarzkümmelöl für kommerzielle Partnerschaften.
-            </h1>
-            <p className="ak-b2b__lead">
-              Direkte Versorgung aus Nablus nach Deutschland. Auftragsbezogene Produktion,
-              kommerzielle Mengen und ein klarer Weg von Muster über Angebot bis zur Lieferung.
-            </p>
-            <div className="ak-b2b__actions">
-              <Link to="/unternehmen/grosshandel" className="ak-b2b__btn ak-b2b__btn--primary">
-                Zum Großhandel
-              </Link>
-              <Link to="/unternehmen/ki-berater" className="ak-b2b__btn ak-b2b__btn--ghost">
-                KI-Innovationsberater
-              </Link>
-            </div>
-            <p className="ak-b2b-note">
-              Mengen, Preise und Kapazitäten sind Demonstrationswerte zur Planung — keine verbindlich
-              freigegebenen Fertigungszusagen.
-            </p>
-          </div>
-          <div className="ak-b2b-hero__media">
-            <img src={packaging} alt="Kommerzielle Abu-Kharma-Verpackung" />
-          </div>
-        </section>
-
-        <section className="ak-b2b-pillars" aria-label="Leistungen">
-          <article>
-            <h3>Direkt aus Nablus</h3>
-            <p>Geplantes Liefermodell von der Produktion in Palästina bis zur Ankunft in Deutschland.</p>
-          </article>
-          <article>
-            <h3>Produktion nach Auftrag</h3>
-            <p>Kommerzielle Mengen werden für Ihr Unternehmen geplant — getrennt vom Einzelhandelslager.</p>
-          </article>
-          <article>
-            <h3>Muster & Angebote</h3>
-            <p>Muster anfordern oder ein Angebot einholen, bevor Sie eine Großbestellung aufgeben.</p>
-          </article>
-        </section>
-
-        <section className="ak-b2b-cta-band">
-          <div>
-            <h2>Bereit für die nächste Charge?</h2>
-            <p className="ak-b2b__lead" style={{ marginTop: 8 }}>
-              Konfigurieren Sie Liter und Verpackungskonzept oder starten Sie mit einer Musteranfrage.
-            </p>
-          </div>
-          <div className="ak-b2b__actions" style={{ marginTop: 0 }}>
-            <Link to="/unternehmen/grosshandel" className="ak-b2b__btn ak-b2b__btn--primary">
-              Großbestellung planen
-            </Link>
-            <Link to="/unternehmen/grosshandel?intent=sample" className="ak-b2b__btn ak-b2b__btn--ghost">
-              Muster anfordern
-            </Link>
-          </div>
-        </section>
-      </div>
+    <main className="ak-story-page" dir={isRtl ? 'rtl' : 'ltr'}>
+      <BusinessHero />
+      <SectionDivider />
+      <BusinessCollection />
+      <SectionDivider />
+      <BusinessDiscoverQizha />
+      <SectionDivider />
+      <Heritage />
+      <SectionDivider />
+      <PathToGermany />
+      <SectionDivider />
+      <BusinessForBusiness />
+      <SectionDivider />
+      <RecipesAi />
+      <SectionDivider />
+      <FaqSection />
     </main>
   )
 }

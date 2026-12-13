@@ -1,0 +1,255 @@
+.ak-agreement {
+  box-sizing: border-box;
+  display: grid;
+  gap: 14px;
+  padding: 16px 16px 14px;
+  background: #fffdf8;
+  color: #3c2018;
+  border: 1px solid #e0ccb4;
+  border-top: 3px solid #b88b45;
+}
+
+.ak-agreement h2,
+.ak-agreement h3 {
+  margin: 0;
+  color: #791326;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+}
+
+.ak-agreement h2 {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.ak-agreement h3 {
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+
+.ak-agreement p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.ak-agreement__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #eadccb;
+}
+
+.ak-agreement__brand img {
+  display: block;
+  width: min(168px, 46vw);
+  height: auto;
+}
+
+.ak-agreement__brand p,
+.ak-agreement__ref p,
+.ak-agreement td span,
+.ak-agreement__approval span,
+.ak-agreement__note {
+  color: #6b5348;
+  font-size: 12px;
+}
+
+.ak-agreement__ref {
+  text-align: end;
+}
+
+.ak-agreement__ref h2 {
+  margin-bottom: 4px;
+}
+
+.ak-agreement__parties,
+.ak-agreement__terms,
+.ak-agreement__approvals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.ak-agreement__parties > div + div,
+.ak-agreement__terms > div + div {
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid #eadccb;
+}
+
+.ak-agreement > * {
+  min-width: 0;
+}
+
+.ak-agreement__table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.ak-agreement table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+}
+
+.ak-agreement th,
+.ak-agreement td {
+  padding: 7px 6px;
+  border-bottom: 1px solid #efe4d6;
+  text-align: start;
+  vertical-align: top;
+  font-size: 13px;
+}
+
+.ak-agreement th {
+  color: #791326;
+  font-weight: 700;
+  background: #faf3e8;
+}
+
+.ak-agreement td strong,
+.ak-agreement td span {
+  display: block;
+}
+
+.ak-agreement__totals {
+  width: min(320px, 100%);
+  margin: 10px 0 0 auto;
+}
+
+.ak-agreement[dir='rtl'] .ak-agreement__totals {
+  margin-right: auto;
+  margin-left: 0;
+}
+
+.ak-agreement__totals div,
+.ak-agreement__terms dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 13px;
+}
+
+.ak-agreement dt {
+  color: #6b5348;
+}
+
+.ak-agreement dd {
+  margin: 0;
+  text-align: end;
+}
+
+.ak-agreement__totals .is-total {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid #b88b45;
+  color: #791326;
+  font-weight: 700;
+}
+
+.ak-agreement__approval {
+  padding: 8px 10px;
+  background: #faf3e8;
+  border-inline-start: 3px solid #d9c7b2;
+}
+
+.ak-agreement__approval.is-confirmed {
+  border-inline-start-color: #791326;
+}
+
+.ak-agreement__approval strong {
+  display: block;
+  margin: 2px 0;
+  color: #791326;
+}
+
+.ak-agreement__warn {
+  color: #791326;
+  font-size: 13px;
+}
+
+.ak-agreement__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ak-agreement__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid #791326;
+  background: #791326;
+  color: #faf3e8;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ak-agreement__btn--ghost {
+  background: transparent;
+  color: #791326;
+}
+
+.ak-agreement__btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ak-agreement__btn:focus-visible,
+.ak-agreement__history summary:focus-visible {
+  outline: 2px solid #b88b45;
+  outline-offset: 2px;
+}
+
+.ak-agreement__history {
+  border-top: 1px solid #eadccb;
+  padding-top: 8px;
+}
+
+.ak-agreement__history summary {
+  cursor: pointer;
+  color: #791326;
+  font-weight: 700;
+}
+
+.ak-agreement__history ol {
+  margin: 8px 0 0;
+  padding-inline-start: 18px;
+  color: #6b5348;
+  font-size: 13px;
+}
+
+.ak-agreement__history li,
+.ak-agreement__history p {
+  margin: 0 0 4px;
+}
+
+@media (max-width: 720px) {
+  .ak-agreement {
+    padding: 12px;
+  }
+
+  .ak-agreement__head,
+  .ak-agreement__parties,
+  .ak-agreement__terms,
+  .ak-agreement__approvals {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .ak-agreement__ref {
+    text-align: start;
+  }
+
+  .ak-agreement__parties > div + div,
+  .ak-agreement__terms > div + div {
+    padding-inline-start: 0;
+    padding-top: 10px;
+    border-inline-start: 0;
+    border-top: 1px solid #eadccb;
+  }
+}

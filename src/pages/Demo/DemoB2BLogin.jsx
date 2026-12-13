@@ -55,7 +55,7 @@ function DemoB2BLogin() {
     }
     writeStore(store)
     setAccountType('b2b')
-    navigate('/unternehmen', { replace: true })
+    navigate('/unternehmen/dashboard', { replace: true })
   }, [navigate])
 
   return (

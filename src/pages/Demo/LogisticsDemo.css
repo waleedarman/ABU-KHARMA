@@ -1,0 +1,61 @@
+.ak-logistics {
+  width: min(1080px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 20px 0 32px;
+  color: #3c2018;
+}
+
+.ak-logistics .ak-ops__head h1 {
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #791326;
+}
+
+.ak-logistics .ak-ops__panel {
+  border-color: #e4d3bf;
+  background: #fffdf8;
+  border-radius: 10px;
+}
+
+.ak-logistics .ak-ops__stack {
+  padding: 10px 0;
+  border-top: 1px solid #efe4d6;
+}
+
+.ak-logistics .ak-ops__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ak-logistics .ak-ops__fields label {
+  display: grid;
+  gap: 4px;
+  color: #6b5348;
+  font-size: 12px;
+}
+
+.ak-logistics input,
+.ak-logistics textarea {
+  border: 1px solid #e0d2c2;
+  border-radius: 6px;
+  padding: 7px 8px;
+  font: inherit;
+  color: #3c2018;
+}
+
+.ak-logistics .ak-ops__btn {
+  background: #791326;
+  border-color: #791326;
+  color: #faf3e8;
+}
+
+.ak-logistics .ak-ops__btn--ghost {
+  background: #fff;
+  color: #791326;
+}
+
+@media (max-width: 800px) {
+  .ak-logistics .ak-ops__fields {
+    grid-template-columns: 1fr;
+  }
+}

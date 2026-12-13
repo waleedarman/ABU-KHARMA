@@ -1,0 +1,190 @@
+.ak-account-page {
+  --account-burgundy: #791326;
+  --account-ivory: #faf3e8;
+  --account-ink: #3c2018;
+  --account-gold: #b88b45;
+  --account-muted: #74645a;
+  --account-line: #eadbc9;
+  --account-paper: #fffdfa;
+  padding: 34px 0 58px;
+  background: var(--account-ivory);
+  color: var(--account-ink);
+  font-family: var(--ak-shop-sans, 'Open Sans', Arial, sans-serif);
+}
+
+.ak-account-page *,
+.ak-account-page *::before,
+.ak-account-page *::after { box-sizing: border-box; }
+
+.ak-account-page__wrap { width: min(1220px, calc(100% - 48px)); }
+.ak-account-page__header { display: flex; align-items: center; gap: 17px; padding: 0 0 22px; border-bottom: 1px solid var(--account-line); }
+.ak-account-page__welcome-mark { display: grid; flex: 0 0 58px; width: 58px; height: 58px; place-items: center; border-radius: 12px; background: var(--account-burgundy); color: var(--account-ivory); font-family: var(--ak-shop-serif, Georgia, serif); font-size: 25px; font-weight: 700; }
+.ak-account-page__welcome-copy { min-width: 0; }
+.ak-account-page__welcome-copy > p { margin: 0 0 3px; color: var(--account-burgundy); font-size: 12px; font-weight: 700; }
+.ak-account-page__welcome-copy h1 { margin: 0; color: var(--account-burgundy); font-family: var(--ak-shop-serif, Georgia, serif); font-size: clamp(25px, 3vw, 34px); font-weight: 650; line-height: 1.18; }
+.ak-account-page__welcome-copy > span { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: var(--account-muted); font-size: 13px; overflow-wrap: anywhere; }
+.ak-account-page__welcome-copy > span svg { flex: 0 0 auto; color: var(--account-burgundy); }
+
+.ak-account-page__tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 22px; padding: 0; border: 0; }
+.ak-account-page__tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid #d8b9b4; border-radius: 9px; background: transparent; color: var(--account-ink); font: inherit; font-size: 13px; font-weight: 650; text-transform: none; letter-spacing: 0; cursor: pointer; box-shadow: none; }
+.ak-account-page__tabs button:hover { background: #fff8f1; color: var(--account-burgundy); }
+.ak-account-page__tabs button.is-active { border-color: var(--account-burgundy); background: var(--account-burgundy); color: #fffaf3; box-shadow: none; }
+
+.ak-account-page__section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 16px; }
+.ak-account-page__section-heading > div > p { margin: 0 0 3px; color: var(--account-muted); font-size: 12px; font-weight: 650; }
+.ak-account-page__section-heading h2 { margin: 0; color: var(--account-burgundy); font-family: var(--ak-shop-serif, Georgia, serif); font-size: clamp(23px, 2.5vw, 29px); font-weight: 650; line-height: 1.2; }
+.ak-account-page__overview-count { display: inline-flex; align-items: center; gap: 7px; padding: 8px 11px; border: 1px solid var(--account-line); border-radius: 9px; background: #fffdfa; color: var(--account-burgundy); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.ak-account-page__panel { min-width: 0; padding: 18px; border: 1px solid var(--account-line); border-radius: 14px; background: var(--account-paper); }
+.ak-account-page__overview-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(250px, .9fr); gap: 16px; align-items: start; }
+.ak-account-page__panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
+.ak-account-page__panel-heading h3 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--account-burgundy); font-family: var(--ak-shop-serif, Georgia, serif); font-size: 17px; font-weight: 650; }
+.ak-account-page__panel-heading h3 svg { color: var(--account-burgundy); }
+.ak-account-page__panel-heading > a,
+.ak-account-page__panel-heading > button { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: var(--account-burgundy); font: inherit; font-size: 12px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.ak-account-page__recent-list { margin: 0; padding: 0; list-style: none; }
+.ak-account-page__recent-list li { display: grid; grid-template-columns: 34px minmax(120px, 1fr) auto max-content; align-items: center; gap: 10px; min-height: 62px; padding: 8px 0; border-top: 1px solid #f0e7dd; }
+.ak-account-page__small-icon { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 9px; background: #fbede8; color: var(--account-burgundy); }
+.ak-account-page__recent-list li > div { display: grid; gap: 3px; min-width: 0; }
+.ak-account-page__recent-list li > div strong { overflow: hidden; color: var(--account-ink); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.ak-account-page__recent-list li > div span { color: var(--account-muted); font-size: 11px; }
+.ak-account-page__recent-list li > b { color: var(--account-ink); font-size: 12px; white-space: nowrap; }
+.ak-account-page__status { display: inline-flex; align-items: center; justify-content: center; width: fit-content; max-width: 190px; min-height: 25px; padding: 4px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700; line-height: 1.25; }
+.ak-account-page__status--waiting { background: #fff0d7; color: #86560c; }
+.ak-account-page__status--shipped { background: #e5f0fa; color: #16588d; }
+.ak-account-page__status--done { background: #e8f1e2; color: #37673a; }
+.ak-account-page__status--cancelled { background: #fae9e6; color: #9a2b36; }
+.ak-account-page__stamp-summary { display: flex; align-items: baseline; gap: 8px; margin: 16px 0 8px; }
+.ak-account-page__stamp-summary strong { color: var(--account-burgundy); font-family: var(--ak-shop-serif, Georgia, serif); font-size: 34px; line-height: 1; }
+.ak-account-page__stamp-summary strong small { color: #957f6b; font-size: 18px; font-weight: 500; }
+.ak-account-page__stamp-summary > span { color: var(--account-muted); font-size: 12px; }
+.ak-account-page__progress { margin-top: 12px; }
+.ak-account-page__progress-meta { display: flex; justify-content: space-between; gap: 10px; color: var(--account-muted); font-size: 12px; }
+.ak-account-page__progress-meta strong { color: var(--account-ink); font-weight: 700; white-space: nowrap; }
+.ak-account-page__progress-track { height: 8px; margin-top: 8px; overflow: hidden; border-radius: 999px; background: #efe5d8; }
+.ak-account-page__progress-track span { display: block; height: 100%; border-radius: inherit; background: var(--account-burgundy); transition: width .25s ease; }
+.ak-account-page__progress > p { margin: 7px 0 0; color: var(--account-muted); font-size: 11px; }
+.ak-account-page__progress--compact { margin: 0 0 14px; }
+.ak-account-page__button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid var(--account-burgundy); border-radius: 9px; background: var(--account-burgundy); color: #fffaf3; font: inherit; font-size: 12px; font-weight: 700; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.ak-account-page__button:hover { background: #64101f; }
+.ak-account-page__button--outline { background: transparent; color: var(--account-burgundy); }
+.ak-account-page__button--outline:hover { background: #fbede8; }
+.ak-account-page__loyalty-preview > .ak-account-page__button { width: 100%; }
+
+.ak-account-page__orders-panel { padding: 18px; }
+.ak-account-page__count { display: grid; min-width: 34px; height: 34px; place-items: center; border-radius: 99px; background: #f8ece7; color: var(--account-burgundy); font-size: 13px; font-weight: 700; }
+.ak-account-page__table-wrap { overflow-x: auto; }
+.ak-account-page__table { width: 100%; min-width: 720px; border-collapse: collapse; font-size: 13px; text-align: start; }
+.ak-account-page__table th { padding: 12px 11px; background: #fbf5ec; color: var(--account-burgundy); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.ak-account-page__table th:first-child { border-start-start-radius: 8px; }
+.ak-account-page__table th:last-child { border-start-end-radius: 8px; }
+.ak-account-page__table th svg { margin-inline-end: 6px; vertical-align: -4px; }
+.ak-account-page__table td { padding: 13px 11px; border-bottom: 1px solid #f0e7dd; color: var(--account-ink); vertical-align: middle; }
+.ak-account-page__table tr:last-child td { border-bottom: 0; }
+.ak-account-page__order-ref { color: var(--account-burgundy) !important; font-weight: 700; white-space: nowrap; }
+.ak-account-page__amount { font-weight: 700; white-space: nowrap; }
+.ak-account-page__details { display: inline-flex; align-items: center; gap: 5px; color: var(--account-burgundy); font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.ak-account-page__empty { display: grid; justify-items: center; gap: 10px; padding: 32px 14px; text-align: center; }
+.ak-account-page__empty > span { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 50%; background: #fbede8; color: var(--account-burgundy); }
+.ak-account-page__empty h3,
+.ak-account-page__empty p { margin: 0; color: var(--account-muted); font-size: 14px; font-weight: 500; }
+.ak-account-page__empty--small { padding: 18px 8px; }
+.ak-account-page__empty--small > span { width: 38px; height: 38px; }
+.ak-account-page__empty--small a { color: var(--account-burgundy); font-size: 12px; font-weight: 700; text-decoration: none; }
+
+.ak-account-page__reward-summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, .9fr); gap: 15px; align-items: stretch; }
+.ak-account-page__stamp-card { background: #fffdfa; }
+.ak-account-page__reward-title { display: flex; align-items: center; gap: 11px; }
+.ak-account-page__reward-title h3 { margin: 0; color: var(--account-burgundy); font-family: var(--ak-shop-serif, Georgia, serif); font-size: 18px; }
+.ak-account-page__reward-title p { margin: 3px 0 0; color: var(--account-muted); font-size: 12px; }
+.ak-account-page__reward-icon { display: grid; flex: 0 0 42px; width: 42px; height: 42px; place-items: center; border-radius: 11px; background: #fbede8; color: var(--account-burgundy); }
+.ak-account-page__reward-icon--gold { background: #f9f0df; color: #9b6d1f; }
+.ak-account-page__reward-icon--green { background: #eaf1e4; color: #477043; }
+.ak-account-page__stamp-dots { display: grid; grid-template-columns: repeat(8, minmax(24px, 1fr)); gap: 7px; margin-top: 18px; }
+.ak-account-page__stamp-dots span { display: grid; aspect-ratio: 1; place-items: center; border: 1px solid #e9dfd2; border-radius: 50%; background: #fffaf4; color: #baad9c; }
+.ak-account-page__stamp-dots span.is-filled { border-color: #79132638; background: #fbede8; color: var(--account-burgundy); }
+.ak-account-page__reward-list { display: grid; gap: 10px; }
+.ak-account-page__reward-item { display: flex; align-items: center; gap: 11px; padding: 13px 14px; }
+.ak-account-page__reward-item > div { flex: 1; min-width: 0; }
+.ak-account-page__reward-item h3 { margin: 0; color: var(--account-ink); font-size: 13px; }
+.ak-account-page__reward-item p { margin: 4px 0 0; color: var(--account-muted); font-size: 11px; line-height: 1.4; }
+.ak-account-page__reward-check { flex: 0 0 auto; color: #477043; }
+.ak-account-page__reward-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 15px; }
+
+.ak-account-page__settings-panel { padding: 18px; }
+.ak-account-page__settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ak-account-page__settings-grid > div { display: grid; grid-template-columns: 24px minmax(120px, .65fr) minmax(0, 1fr); align-items: center; gap: 9px; min-height: 62px; padding: 10px 12px; border-bottom: 1px solid #f0e7dd; }
+.ak-account-page__settings-grid > div:nth-child(even) { border-inline-start: 1px solid #f0e7dd; }
+.ak-account-page__settings-grid > div:nth-last-child(-n + 2) { border-bottom: 0; }
+.ak-account-page__settings-grid svg { color: var(--account-burgundy); }
+.ak-account-page__settings-grid span { color: var(--account-muted); font-size: 12px; }
+.ak-account-page__settings-grid strong { color: var(--account-ink); font-size: 13px; overflow-wrap: anywhere; }
+.ak-account-page__form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+.ak-account-page__form label { display: grid; gap: 6px; color: var(--account-ink); font-size: 12px; font-weight: 650; }
+.ak-account-page__form label > span { color: var(--account-muted); }
+.ak-account-page__form input { width: 100%; min-height: 41px; padding: 0 11px; border: 1px solid #dfd1c2; border-radius: 8px; outline: none; background: #fffdfa; color: var(--account-ink); font: inherit; font-size: 13px; }
+.ak-account-page__form input:focus { border-color: var(--account-burgundy); box-shadow: 0 0 0 3px #7913261a; }
+.ak-account-page__form input[readonly] { background: #f8f2e9; color: var(--account-muted); }
+.ak-account-page__error { grid-column: 1 / -1; margin: 0; color: #a12735; font-size: 12px; }
+.ak-account-page__form-actions { display: flex; gap: 8px; grid-column: 1 / -1; padding-top: 3px; }
+.ak-account-page__settings-extra { margin-top: 14px; padding: 3px 18px; }
+.ak-account-page__setting-row { display: flex; align-items: center; gap: 12px; min-height: 67px; padding: 10px 0; border-bottom: 1px solid #f0e7dd; }
+.ak-account-page__setting-row:last-child { border-bottom: 0; }
+.ak-account-page__setting-icon { display: grid; flex: 0 0 37px; width: 37px; height: 37px; place-items: center; border-radius: 10px; background: #fbede8; color: var(--account-burgundy); }
+.ak-account-page__setting-row > div:nth-child(2) { flex: 1; min-width: 0; }
+.ak-account-page__setting-row h3 { margin: 0; color: var(--account-ink); font-size: 13px; }
+.ak-account-page__setting-row p { margin: 3px 0 0; color: var(--account-muted); font-size: 11px; }
+.ak-account-page__language-options { display: flex; gap: 5px; }
+.ak-account-page__language-options button { min-width: 38px; height: 30px; padding: 0 7px; border: 1px solid var(--account-line); border-radius: 7px; background: transparent; color: var(--account-ink); font: inherit; font-size: 10px; cursor: pointer; }
+.ak-account-page__language-options button.is-active { border-color: var(--account-burgundy); background: #fbede8; color: var(--account-burgundy); font-weight: 700; }
+.ak-account-page__text-link { display: inline-flex; align-items: center; gap: 5px; color: var(--account-burgundy); font-size: 11px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.ak-account-page__logout { display: flex; justify-content: flex-end; margin-top: 14px; }
+.ak-account-page__notice { display: flex; align-items: center; gap: 8px; margin: -8px 0 15px; padding: 10px 12px; border: 1px solid #c5d7ba; border-radius: 9px; background: #eff6e9; color: #37673a; font-size: 12px; }
+.ak-account-page__notice svg { flex: 0 0 auto; }
+.ak-account-page :focus-visible { outline: 3px solid var(--account-gold); outline-offset: 2px; }
+
+.ak-account-page[dir='rtl'] .ak-account-page__table { text-align: right; }
+.ak-account-page[dir='rtl'] .ak-account-page__details svg,
+.ak-account-page[dir='rtl'] .ak-account-page__panel-heading > svg { transform: rotate(180deg); }
+
+@media (max-width: 880px) {
+  .ak-account-page__overview-grid,
+  .ak-account-page__reward-summary { grid-template-columns: 1fr; }
+  .ak-account-page__recent-list li { grid-template-columns: 34px minmax(120px, 1fr) auto max-content; }
+}
+
+@media (max-width: 620px) {
+  .ak-account-page { padding: 23px 0 42px; }
+  .ak-account-page__wrap { width: calc(100% - 28px); }
+  .ak-account-page__header { gap: 12px; padding-bottom: 16px; }
+  .ak-account-page__welcome-mark { flex-basis: 48px; width: 48px; height: 48px; border-radius: 10px; font-size: 21px; }
+  .ak-account-page__welcome-copy h1 { font-size: 24px; }
+  .ak-account-page__welcome-copy > span { font-size: 11px; }
+  .ak-account-page__tabs { flex-wrap: nowrap; gap: 6px; margin: 13px 0 18px; padding-bottom: 3px; overflow-x: auto; }
+  .ak-account-page__tabs button { flex: 0 0 auto; min-height: 37px; padding: 0 10px; font-size: 11px; }
+  .ak-account-page__tabs button svg { width: 15px; }
+  .ak-account-page__panel { padding: 14px; border-radius: 12px; }
+  .ak-account-page__section-heading { align-items: flex-start; }
+  .ak-account-page__section-heading h2 { font-size: 23px; }
+  .ak-account-page__panel-heading h3 { font-size: 16px; }
+  .ak-account-page__recent-list li { grid-template-columns: 31px minmax(0, 1fr) auto; gap: 8px; }
+  .ak-account-page__recent-list li > .ak-account-page__status { grid-column: 2; justify-self: start; }
+  .ak-account-page__recent-list li > b { grid-column: 3; grid-row: 1 / span 2; }
+  .ak-account-page__stamp-dots { gap: 5px; }
+  .ak-account-page__stamp-dots svg { width: 15px; height: 15px; }
+  .ak-account-page__settings-grid { grid-template-columns: 1fr; }
+  .ak-account-page__settings-grid > div,
+  .ak-account-page__settings-grid > div:nth-child(even) { grid-template-columns: 22px minmax(96px, .6fr) minmax(0, 1fr); min-height: 55px; padding-inline: 2px; border-inline-start: 0; border-bottom: 1px solid #f0e7dd; }
+  .ak-account-page__settings-grid > div:last-child { border-bottom: 0; }
+  .ak-account-page__form { grid-template-columns: 1fr; gap: 11px; }
+  .ak-account-page__form-actions { flex-wrap: wrap; }
+  .ak-account-page__setting-row { flex-wrap: wrap; gap: 9px; }
+  .ak-account-page__setting-row > div:nth-child(2) { flex-basis: calc(100% - 50px); }
+  .ak-account-page__language-options,
+  .ak-account-page__setting-row > .ak-account-page__text-link { margin-inline-start: 46px; }
+  .ak-account-page__text-link { white-space: normal; }
+  .ak-account-page__reward-actions { display: grid; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ak-account-page *, .ak-account-page *::before, .ak-account-page *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
