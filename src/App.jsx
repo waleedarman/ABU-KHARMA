@@ -56,13 +56,18 @@ import AdminSettingsPage from './pages/Admin/AdminSettingsPage'
 import { isB2CLoggedIn } from './auth/mockAuth'
 import './components/Navbar.css'
 import './components/Footer.css'
+import { SeasonalThemeProvider } from './seasonal/SeasonalThemeContext.jsx'
+import SeasonalAnnouncementBar from './seasonal/SeasonalAnnouncementBar'
+import IndividualAiLauncher from './components/IndividualAiLauncher'
 
 function MainLayout() {
   return (
     <div className="ak-app">
+      <SeasonalAnnouncementBar />
       <Navbar />
       <AnimatedOutlet />
       <Footer />
+      <IndividualAiLauncher />
     </div>
   )
 }
@@ -70,6 +75,7 @@ function MainLayout() {
 function NavbarOnlyLayout() {
   return (
     <div className="ak-app">
+      <SeasonalAnnouncementBar />
       <Navbar />
       <AnimatedOutlet />
     </div>
@@ -84,14 +90,11 @@ function PrivatkundenEntry() {
 function App() {
   return (
     <BrowserRouter>
+      <SeasonalThemeProvider>
       <Routes>
         <Route
           path="/willkommensspiel"
-          element={
-            <PageTransition>
-              <WelcomeGameApp />
-            </PageTransition>
-          }
+          element={<WelcomeGameApp />}
         />
         <Route
           path="/demo-b2b"
@@ -185,6 +188,7 @@ function App() {
           <Route path="/privatkunden" element={<PrivatkundenEntry />} />
         </Route>
       </Routes>
+      </SeasonalThemeProvider>
     </BrowserRouter>
   )
 }

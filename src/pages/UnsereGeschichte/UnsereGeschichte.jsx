@@ -139,6 +139,7 @@ function UnsereGeschichte() {
       <RecipesAi />
       <SectionDivider />
       <FaqSection />
+      {showInvite ? <WelcomeGameInvite onClose={closeInvite} /> : null}
       {reward ? (
         <WelcomeGameReward
           score={reward.score}

@@ -7,8 +7,23 @@ function safeContext() {
 }
 
 export function createGameAudio() {
+  const storageKey = 'abu-kharma-game-muted'
   let ctx = null
-  let muted = false
+  let muted = (() => {
+    try {
+      return localStorage.getItem(storageKey) === '1'
+    } catch {
+      return false
+    }
+  })()
+
+  function persistMuted() {
+    try {
+      localStorage.setItem(storageKey, muted ? '1' : '0')
+    } catch {
+      // Audio remains usable when browser storage is unavailable.
+    }
+  }
 
   function ensure() {
     if (!ctx) ctx = safeContext()
@@ -40,9 +55,11 @@ export function createGameAudio() {
     isMuted: () => muted,
     setMuted(value) {
       muted = Boolean(value)
+      persistMuted()
     },
     toggleMute() {
       muted = !muted
+      persistMuted()
       return muted
     },
     unlock() {
@@ -54,6 +71,29 @@ export function createGameAudio() {
     playGolden() {
       tone({ freq: 740, duration: 0.14, type: 'sine', gain: 0.09, slide: 260 })
       setTimeout(() => tone({ freq: 980, duration: 0.1, type: 'triangle', gain: 0.05 }), 70)
+    },
+    playGift() {
+      tone({ freq: 520, duration: 0.12, type: 'triangle', gain: 0.065, slide: 260 })
+      setTimeout(() => tone({ freq: 780, duration: 0.16, type: 'sine', gain: 0.05, slide: 180 }), 80)
+    },
+    playHeart() {
+      tone({ freq: 430, duration: 0.12, type: 'sine', gain: 0.055, slide: 160 })
+    },
+    playPowerup() {
+      tone({ freq: 540, duration: 0.18, type: 'sine', gain: 0.065, slide: 360 })
+      setTimeout(() => tone({ freq: 900, duration: 0.16, type: 'triangle', gain: 0.04 }), 80)
+    },
+    playCombo() {
+      tone({ freq: 660, duration: 0.12, type: 'triangle', gain: 0.07, slide: 220 })
+      setTimeout(() => tone({ freq: 990, duration: 0.16, type: 'sine', gain: 0.06, slide: 180 }), 100)
+    },
+    playGoldenRush() {
+      tone({ freq: 520, duration: 0.22, type: 'triangle', gain: 0.055, slide: 320 })
+      setTimeout(() => tone({ freq: 840, duration: 0.24, type: 'sine', gain: 0.05, slide: 240 }), 120)
+    },
+    playLevelUp() {
+      tone({ freq: 540, duration: 0.12, type: 'triangle', gain: 0.06, slide: 220 })
+      setTimeout(() => tone({ freq: 820, duration: 0.18, type: 'sine', gain: 0.055, slide: 260 }), 90)
     },
     playHit() {
       tone({ freq: 160, duration: 0.18, type: 'square', gain: 0.06, slide: -80 })

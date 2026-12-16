@@ -1,13 +1,18 @@
 import { Link, useLocation } from 'react-router-dom'
 import homeHero from '@ak-home/home-hero-nablus.jpg'
+import homeHeroChristmas from '../../assets/seasonal/christmas/hero-christmas-edition.webp'
+import homeHeroChristmasMobile from '../../assets/seasonal/christmas/hero-christmas-mobile.webp'
 import b2bHeroStill from '@ak-home/b2b-hero-still.jpg'
 import tatreezMotif from '../../assets/site-images/auth/tatreez-motif.png'
+import SeasonalSnow from '../../seasonal/SeasonalSnow'
 import { useLanguage } from '../../i18n/LanguageContext'
 import './HeroBusiness.css'
 import './HeroHome.css'
+import { useSeasonalTheme } from '../../seasonal/SeasonalThemeContext.js'
 
 function Hero() {
   const { t, isRtl } = useLanguage()
+  const { isChristmas } = useSeasonalTheme()
   const { pathname } = useLocation()
   const onBusinessHome = pathname === '/unternehmen' || pathname === '/unternehmen/'
 
@@ -41,15 +46,24 @@ function Hero() {
 
   return (
     <section id="geschichte" className="ak-hero ak-hero--home" aria-labelledby="ak-hero-title" dir={isRtl ? 'rtl' : 'ltr'}>
-      <img
-        src={homeHero}
-        alt=""
-        className="ak-hero__bg"
-        aria-hidden="true"
-        loading="eager"
-        fetchPriority="high"
-        decoding="async"
-      />
+      <picture className="ak-hero__media" aria-hidden="true">
+        {isChristmas && <source media="(max-width: 760px)" srcSet={homeHeroChristmasMobile} />}
+        <img
+          src={isChristmas ? homeHeroChristmas : homeHero}
+          alt=""
+          className="ak-hero__bg"
+          loading="eager"
+          fetchPriority="high"
+          decoding="async"
+        />
+      </picture>
+
+      {isChristmas && (
+        <>
+          <div className="ak-hero__seasonal-light" aria-hidden="true" />
+          <SeasonalSnow density="hero" />
+        </>
+      )}
 
       <div className="ak-hero__content">
         <p className="ak-hero__eyebrow">{t.storyHeroEyebrow}</p>

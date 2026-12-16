@@ -1,6 +1,7 @@
 import { siteImages } from '@ak-site/site-assets.js'
 import { Link, useLocation } from 'react-router-dom'
 import { useLanguage } from '../../i18n/LanguageContext'
+import './RecipesAiMobile.css'
 
 function IconChef() {
   return (

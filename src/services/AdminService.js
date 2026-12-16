@@ -68,7 +68,9 @@ function ensureAdminShape(db) {
       supportEmail: 'business@abukharma.demo',
     },
     lowStockThreshold: 15,
+    seasonal: { activeTheme: 'default' },
   }
+  if (!db.adminSettings.seasonal) db.adminSettings.seasonal = { activeTheme: 'default' }
   if (!db.adminSettings.loyalty) db.adminSettings.loyalty = { ...PLATFORM.loyalty }
   if (!db.adminSettings.game) db.adminSettings.game = { ...PLATFORM.game, enabled: true }
   db.productCatalog = db.productCatalog || {}
@@ -161,6 +163,13 @@ export const AdminService = {
     return this.updateSettings({
       game: { ...getAdminSettings().game, ...patch },
     })
+  },
+
+  async updateSeasonalTheme(activeTheme) {
+    if (!['default', 'christmas'].includes(activeTheme)) {
+      return { ok: false, reason: 'invalid-theme' }
+    }
+    return this.updateSettings({ seasonal: { activeTheme } })
   },
 
   /* ---------- Overview ---------- */

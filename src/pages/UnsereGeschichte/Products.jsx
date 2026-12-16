@@ -2,6 +2,7 @@ import { ArrowRight, Droplet, Gift, Store } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { getListedProducts } from '../../data/products'
 import { useLanguage } from '../../i18n/LanguageContext'
+import { useSeasonalTheme } from '../../seasonal/SeasonalThemeContext.js'
 
 const collectionCards = {
   'qizha-paste': {
@@ -43,6 +44,7 @@ function HeritageArtwork({ t }) {
 
 function Products() {
   const { t, isRtl } = useLanguage()
+  const { isChristmas } = useSeasonalTheme()
   const products = getListedProducts()
 
   return (
@@ -68,6 +70,7 @@ function Products() {
             return (
               <li key={product.id} className="ak-kolektion__item">
                 <Link to={`/shop/${product.slug}`} className="ak-kolektion__card" aria-label={`${t[card.title]} — ${t.storyCollectionSee}`}>
+                  {isChristmas && <span className="ak-seasonal-product-badge ak-seasonal-product-badge--collection">{t.seasonalProductBadge}</span>}
                   <span className="ak-kolektion__icon"><Icon size={29} strokeWidth={1.9} aria-hidden="true" /></span>
                   <h3 className="ak-kolektion__name">{t[card.title]}</h3>
                   <p className="ak-kolektion__desc">{t[card.description]}</p>

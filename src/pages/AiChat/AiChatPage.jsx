@@ -1,16 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import aiSymbol from '@ak-ai/ai-symbol.png'
-import sidebarNablus from '@ak-ai/sidebar-nablus.png'
-import topLeaves from '@ak-ai/top-right-leaves.png'
-import stillLife from '@ak-ai/bottom-right-still-life.png'
-import recipesArt from '@ak-ai/recipes-card-art.png'
-import applicationArt from '@ak-ai/application-card-art.png'
-import wellnessArt from '@ak-ai/wellness-card-art.png'
-import iconRecipes from '@ak-ai/icon-recipes.png'
-import iconApplication from '@ak-ai/icon-application.png'
-import iconWellness from '@ak-ai/icon-wellness.png'
-import { TOPICS, SUGGESTIONS } from '../../ai/demoResponses'
 import { getGroqReply } from '../../ai/groqChat'
 import {
   createConversation,
@@ -20,12 +9,7 @@ import {
 } from '../../ai/chatStorage'
 import { useLanguage } from '../../i18n/LanguageContext'
 import './AiChatPage.css'
-
-const TOPIC_ART = {
-  recipes: { art: recipesArt, icon: iconRecipes },
-  application: { art: applicationArt, icon: iconApplication },
-  wellness: { art: wellnessArt, icon: iconWellness },
-}
+import { useSeasonalTheme } from '../../seasonal/SeasonalThemeContext.js'
 
 function IconPlus() {
   return (
@@ -176,6 +160,7 @@ function formatMessage(text) {
 
 function AiChatPage() {
   const { t, isRtl, lang } = useLanguage()
+  const { isChristmas } = useSeasonalTheme()
   const fileRef = useRef(null)
   const [searchParams, setSearchParams] = useSearchParams()
   const endRef = useRef(null)
@@ -198,6 +183,11 @@ function AiChatPage() {
   const messages = active?.messages || []
   const hasMessages = messages.length > 0
   const recent = state.conversations.filter((c) => c.messages.length > 0).slice(0, 8)
+  const suggestions = [
+    { id: 'recipe', label: t.aiWidgetRecipe, prompt: t.aiWidgetRecipePrompt },
+    { id: 'oil', label: t.aiWidgetOil, prompt: t.aiWidgetOilPrompt },
+    { id: 'qizha', label: t.aiWidgetQizha, prompt: t.aiWidgetQizhaPrompt },
+  ]
 
   useEffect(() => {
     saveChatState(state)
@@ -353,59 +343,35 @@ function AiChatPage() {
   }
 
   return (
-    <main className="ak-ai-page" dir={isRtl ? 'rtl' : 'ltr'}>
+    <main className="ak-ai-page" dir="ltr">
       <button
         type="button"
         className="ak-ai-page__menu-btn"
         aria-label={t.aiMenuOpen}
+        aria-expanded={sidebarOpen}
+        onClick={() => setSidebarOpen((current) => !current)}
       >
-        ☰
+        <span aria-hidden="true">☰</span>
       </button>
 
       <aside className={`ak-ai-sidebar${sidebarOpen ? ' is-open' : ''}`}>
-        <img src={sidebarNablus} alt="" className="ak-ai-sidebar__bg" aria-hidden="true" />
-        <div className="ak-ai-sidebar__inner">
+        <div className="ak-ai-sidebar__inner" dir={isRtl ? 'rtl' : 'ltr'}>
           <button type="button" className="ak-ai-sidebar__new" onClick={startNewChat}>
             <IconPlus />
             {t.aiNewChat}
           </button>
 
-          <button
-            type="button"
-            className={`ak-ai-sidebar__active${active && !hasMessages ? ' is-selected' : ''}`}
-            onClick={() => {
-              if (active && !hasMessages) return
-              startNewChat()
-            }}
-          >
-            <IconBubble />
-            <span>Abu Kharma AI</span>
-            <span>{t.aiBrandName}</span>
-          </button>
-
           <p className="ak-ai-sidebar__label">{t.aiRecentLabel}</p>
           <ul className="ak-ai-sidebar__history">
             {recent.length === 0 ? (
-              <>
-                <li>
-                  <button type="button" onClick={() => applyPrompt('Rezepte mit Schwarzkümmelöl')}>
+              suggestions.map((item) => (
+                <li key={item.id}>
+                  <button type="button" onClick={() => applyPrompt(item.prompt)}>
                     <IconBubble />
-                    <span>Rezepte mit Schwarzkümmelöl</span>
+                    <span>{item.label}</span>
                   </button>
                 </li>
-                <li>
-                  <button type="button" onClick={() => applyPrompt('Anwendung im Alltag')}>
-                    <IconBubble />
-                    <span>Anwendung im Alltag</span>
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={() => applyPrompt('Vorteile für die Gesundheit')}>
-                    <IconBubble />
-                    <span>Vorteile für die Gesundheit</span>
-                  </button>
-                </li>
-              </>
+              ))
             ) : (
               recent.map((chat) => (
                 <li key={chat.id}>
@@ -434,38 +400,37 @@ function AiChatPage() {
       ) : null}
 
       <section className="ak-ai-main">
-        <img src={topLeaves} alt="" className="ak-ai-main__leaves" aria-hidden="true" />
-        <img src={stillLife} alt="" className="ak-ai-main__still" aria-hidden="true" />
+        <section className="ak-ai-stage" aria-label={t.aiTitle}>
+          <header className="ak-ai-stage__head">
+            <div className="ak-ai-stage__brand" dir={isRtl ? 'rtl' : 'ltr'}>
+              <span className="ak-ai-stage__mark" aria-hidden="true"><IconSpark /></span>
+              <div>
+                <strong>{t.aiBrandName}</strong>
+                <p>{t.aiWelcomeSubtitle}</p>
+              </div>
+            </div>
+            {hasMessages ? (
+              <button type="button" className="ak-ai-stage__reset" onClick={startNewChat} disabled={typing}>
+                <IconPlus />{t.aiNewChat}
+              </button>
+            ) : null}
+          </header>
 
-        <div className="ak-ai-main__scroll">
+          <div className="ak-ai-main__scroll" dir={isRtl ? 'rtl' : 'ltr'}>
           {!hasMessages ? (
             <div className="ak-ai-welcome">
-              <div className="ak-ai-welcome__badge-row">
-                <img src={aiSymbol} alt="" className="ak-ai-welcome__symbol" />
-                <span className="ak-ai-demo-badge">{t.aiLiveBadge}</span>
-              </div>
-              <h1 className="ak-ai-welcome__title">{t.aiBrandName}</h1>
+              <span className="ak-ai-welcome__orb" aria-hidden="true"><IconSpark /></span>
+              <h1 className="ak-ai-welcome__title">{t.aiWelcomePrompt}</h1>
               <p className="ak-ai-welcome__subtitle">{t.aiWelcomeSubtitle}</p>
+              {isChristmas && <p className="ak-ai-seasonal-greeting">{t.seasonalAiGreeting}</p>}
 
-              <div className="ak-ai-cards">
-                {TOPICS.map((topic) => {
-                  const assets = TOPIC_ART[topic.id]
-                  return (
-                    <button
-                      key={topic.id}
-                      type="button"
-                      className="ak-ai-card"
-                      onClick={() => applyPrompt(topic.prompt)}
-                    >
-                      <div className="ak-ai-card__copy">
-                        <img src={assets.icon} alt="" className="ak-ai-card__icon" />
-                        <h2>{topic.title}</h2>
-                        <p>{topic.text}</p>
-                      </div>
-                      <img src={assets.art} alt="" className="ak-ai-card__art" />
-                    </button>
-                  )
-                })}
+              <div className="ak-ai-prompts">
+                {suggestions.map((item) => (
+                  <button key={item.id} type="button" className="ak-ai-prompt" onClick={() => applyPrompt(item.prompt)} disabled={typing}>
+                    <span className="ak-ai-prompt__icon" aria-hidden="true"><IconSpark /></span>
+                    <span>{item.label}</span>
+                  </button>
+                ))}
               </div>
             </div>
           ) : (
@@ -475,10 +440,8 @@ function AiChatPage() {
                   key={message.id}
                   className={`ak-ai-msg ak-ai-msg--${message.role}`}
                 >
-                  {message.role === 'assistant' ? (
-                    <img src={aiSymbol} alt="" className="ak-ai-msg__avatar" />
-                  ) : null}
-                  <div className="ak-ai-msg__bubble">
+                  <span className="ak-ai-msg__avatar" aria-hidden="true">{message.role === 'assistant' ? <IconSpark /> : (isRtl ? 'أنت' : 'You')}</span>
+                  <div className="ak-ai-msg__bubble" dir="auto">
                     {message.attachment ? (
                       <div className="ak-ai-msg__attach">
                         <img src={message.attachment.url} alt={message.attachment.name} />
@@ -491,7 +454,7 @@ function AiChatPage() {
               ))}
               {typing ? (
                 <article className="ak-ai-msg ak-ai-msg--assistant">
-                  <img src={aiSymbol} alt="" className="ak-ai-msg__avatar" />
+                  <span className="ak-ai-msg__avatar" aria-hidden="true"><IconSpark /></span>
                   <div className="ak-ai-msg__bubble ak-ai-msg__bubble--typing">
                     <span />
                     <span />
@@ -518,7 +481,7 @@ function AiChatPage() {
             </div>
           ) : null}
 
-          <form className="ak-ai-composer" onSubmit={onSubmit}>
+          <form className="ak-ai-composer" onSubmit={onSubmit} dir={isRtl ? 'rtl' : 'ltr'}>
             <button
               type="button"
               className="ak-ai-composer__attach"
@@ -550,19 +513,12 @@ function AiChatPage() {
               disabled={typing || (!draft.trim() && !attachment)}
             >
               <IconSend />
+              <span>{t.aiSend}</span>
             </button>
           </form>
-
-          {!hasMessages ? (
-            <div className="ak-ai-suggestions">
-              {SUGGESTIONS.map((item) => (
-                <button key={item.id} type="button" onClick={() => applyPrompt(item.prompt)}>
-                  <span>{item.label}</span>
-                </button>
-              ))}
-            </div>
-          ) : null}
+          <p className="ak-ai-composer__hint">{t.aiInputAria}</p>
         </div>
+        </section>
       </section>
     </main>
   )

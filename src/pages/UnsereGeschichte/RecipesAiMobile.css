@@ -1,0 +1,53 @@
+@media (max-width: 560px) {
+  main.ak-story-page .ak-recipes__mosaic {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto;
+    gap: 6px;
+  }
+
+  main.ak-story-page .ak-recipes__card,
+  main.ak-story-page .ak-recipes__card.is-wide,
+  main.ak-story-page .ak-recipes__card:not(.is-wide) {
+    grid-area: auto;
+    width: 100%;
+    height: clamp(132px, 38vw, 160px);
+    min-height: 0;
+  }
+
+  main.ak-story-page .ak-recipes__card-content {
+    min-width: 0;
+    gap: 4px;
+    padding: 8px;
+  }
+
+  main.ak-story-page .ak-recipes__card.is-wide .ak-recipes__card-content {
+    align-items: flex-start;
+    gap: 5px;
+    padding: 8px;
+  }
+
+  main.ak-story-page .ak-recipes__card-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: clamp(10px, 2.9vw, 12px);
+    line-height: 1.15;
+  }
+
+  main.ak-story-page .ak-recipes__card-cta {
+    min-height: 24px;
+    gap: 3px;
+    padding: 0 6px;
+    font-size: 9px;
+  }
+
+  main.ak-story-page .ak-recipes__card-cta-arrow {
+    flex: 0 0 17px;
+    width: 17px;
+    height: 17px;
+  }
+
+  main.ak-story-page .ak-recipes__card-arrow {
+    width: 22px;
+    height: 22px;
+  }
+}

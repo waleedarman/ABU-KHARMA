@@ -1,116 +1,27 @@
-import { siteImages } from '@ak-site/site-assets.js'
-import { Link, useNavigate } from 'react-router-dom'
-const logo = siteImages['/images/brand/logo-vertical.png']
-import divider from '@ak-game/shared/botanical-divider.png'
-import tatreez from '@ak-game/shared/tatreez-border.png'
-import heritage from '@ak-game/results/heritage-art.png'
-import playerSprite from '@ak-game/game/player.png'
-import blackSeed from '@ak-game/game/black-seed.png'
-import goldenSeed from '@ak-game/game/golden-seed.png'
-import gift from '@ak-game/results/gift.png'
-import { GAME_CONFIG } from '../../game/gameConfig'
-import { AuthService, GameService } from '../../services'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { getSeasonalTheme } from '../../game/seasonalThemes'
+import { useLanguage } from '../../i18n/LanguageContext'
+import { useSeasonalTheme } from '../../seasonal/SeasonalThemeContext.js'
 
-function WelcomeScreen({ onStart, alreadyCompleted, onViewResults }) {
-  const navigate = useNavigate()
-
-  function handleSkip(event) {
-    event.preventDefault()
-    GameService.markInviteSkipped()
-    const pending = AuthService.consumePendingIntent()
-    if (pending?.checkout) {
-      navigate('/bestellung', { state: pending.checkout })
-      return
-    }
-    if (typeof pending?.next === 'string' && pending.next) {
-      navigate(pending.next)
-      return
-    }
-    navigate('/shop')
-  }
-
-  return (
-    <main className="ak-wg-shell">
-      <div className="ak-wg-frame ak-wg-welcome">
-        <div className="ak-wg-welcome__art" aria-hidden="true">
-          <img src={heritage} alt="" className="ak-wg-welcome__heritage" />
-          <div className="ak-wg-welcome__fade" />
-        </div>
-
-        <div className="ak-wg-welcome__panel">
-          <div className="ak-wg-welcome__card">
-            <img src={logo} alt="Abu Kharma Nablus — Since 1918" className="ak-wg-logo" />
-            <h1 className="ak-wg-title">Willkommen!</h1>
-            <img src={divider} alt="" className="ak-wg-divider" />
-            <p className="ak-wg-subtitle">
-              Starten Sie das ABU KHARMA Spiel und ernten Sie Schwarzkümmelsamen, um einen
-              exklusiven Rabatt auf Ihre <strong>erste Bestellung</strong> zu erhalten!
-            </p>
-
-            <div className="ak-wg-welcome__body">
-              <div className="ak-wg-welcome__hero-char" aria-hidden="true">
-                <img src={playerSprite} alt="" />
-              </div>
-
-              <ul className="ak-wg-welcome__tips">
-                <li>
-                  <span className="ak-wg-welcome__tip-icon">
-                    <img src={blackSeed} alt="" />
-                  </span>
-                  <span>
-                    Sammeln Sie so viele Schwarzkümmelsamen wie möglich (+
-                    {GAME_CONFIG.points.black}, goldene Samen +{GAME_CONFIG.points.golden}).
-                  </span>
-                </li>
-                <li>
-                  <span className="ak-wg-welcome__tip-icon">
-                    <img src={gift} alt="" />
-                  </span>
-                  <span>
-                    Erreichen Sie eine höhere Punktzahl für einen größeren Rabatt (bis zu{' '}
-                    {GAME_CONFIG.maxDiscountPercent}%).
-                  </span>
-                </li>
-                <li>
-                  <span className="ak-wg-welcome__tip-icon">
-                    <img src={goldenSeed} alt="" />
-                  </span>
-                  <span>
-                    Das Spiel kann nur einmal pro Konto gespielt werden. Vermeiden Sie Steine.
-                  </span>
-                </li>
-              </ul>
-            </div>
-
-            {alreadyCompleted ? (
-              <>
-                <p className="ak-wg-welcome__locked">
-                  Ihr Spielversuch ist bereits abgeschlossen und kann nicht wiederholt werden.
-                </p>
-                <button type="button" className="ak-wg-btn" onClick={onViewResults}>
-                  Ergebnis ansehen <span aria-hidden="true">→</span>
-                </button>
-                <Link to="/shop" className="ak-wg-btn ak-wg-btn--ghost">
-                  Zum Shop
-                </Link>
-              </>
-            ) : (
-              <>
-                <button type="button" className="ak-wg-btn" onClick={onStart}>
-                  <span aria-hidden="true">▶</span> Jetzt spielen
-                </button>
-                <button type="button" className="ak-wg-btn ak-wg-btn--ghost" onClick={handleSkip}>
-                  Überspringen
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
-        <img src={tatreez} alt="" className="ak-wg-tatreez" aria-hidden="true" />
-      </div>
-    </main>
-  )
+export default function WelcomeScreen({ onPlay }) {
+  const { t, isRtl } = useLanguage()
+  const [showRules, setShowRules] = useState(false)
+  const { activeTheme, isChristmas } = useSeasonalTheme()
+  const theme = getSeasonalTheme(activeTheme)
+  const gameTitle = isChristmas ? t.gameWelcomeTitle : t.gameClassicTitle
+  const gameIntro = isChristmas ? t.gameWelcomeText : t.gameClassicText
+  return <main className="ak-wg-welcome-season" dir={isRtl ? 'rtl' : 'ltr'} style={{ '--welcome-bg': `url("${theme.assets.background}")` }}>
+    {isChristmas && <div className="ak-wg-welcome-season__snow" aria-hidden="true">{Array.from({ length: 20 }, (_, i) => <i key={i} style={{ left: `${(i * 47 + 4) % 100}%`, animationDelay: `${i * -0.7}s` }}/>)}</div>}
+    {isChristmas && <img className="ak-wg-welcome-season__logo" src={theme.assets.logo} alt="Abu Kharma — Nablus since 1918"/>}
+    <section className="ak-wg-welcome-season__card">
+      {isChristmas && <div className="ak-wg-welcome-season__eyebrow">✦ {t.gameWelcomeTitle} ✦</div>}
+      <h1>{gameTitle}</h1>
+      <p>{gameIntro}</p>
+      <img className="ak-wg-welcome-season__hero" src={theme.assets.heroIdle} alt=""/>
+      <div className="ak-wg-welcome-season__actions"><button className="ak-wg-btn" onClick={onPlay}>{t.gameWelcomePlay}</button><button className="ak-wg-btn ak-wg-btn--ghost" onClick={() => setShowRules(true)}>{t.gameWelcomeInstructions}</button></div>
+      <Link className="ak-wg-welcome-season__skip" to="/shop">{t.gameWelcomeSkip}</Link>
+    </section>
+    {showRules && <div className="ak-wg-pause" onClick={() => setShowRules(false)}><section className="ak-wg-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}><h2>{t.gameInfoTitle}</h2><p>{t.gameInfoIntro}</p><ul><li><img src={theme.assets.blackSeed} alt=""/>{t.gameInfoBlackSeed}</li><li><img src={theme.assets.goldenSeed} alt=""/>{t.gameInfoGoldenSeed}</li><li><img src={theme.assets.gift} alt=""/>{t.gameInfoGift}</li><li><img src={theme.assets.heart} alt=""/>{t.gameInfoHeart}</li><li>{t.gameInfoHazard}</li></ul><button className="ak-wg-btn" onClick={() => setShowRules(false)}>{t.storyGameClose}</button></section></div>}
+  </main>
 }
-
-export default WelcomeScreen

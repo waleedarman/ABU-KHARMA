@@ -1,0 +1,243 @@
+{
+  "theme": "christmas",
+  "designResolution": [
+    1600,
+    900
+  ],
+  "spriteSheet": {
+    "file": "assets/player/run-sheet.png",
+    "frameWidth": 256,
+    "frameHeight": 256,
+    "frames": 5
+  },
+  "assets": [
+    {
+      "path": "assets/backgrounds/nablus-christmas-mobile.webp",
+      "width": 836,
+      "height": 470,
+      "alpha": false
+    },
+    {
+      "path": "assets/backgrounds/nablus-christmas.webp",
+      "width": 1672,
+      "height": 941,
+      "alpha": false
+    },
+    {
+      "path": "assets/backgrounds/stone-floor-texture.webp",
+      "width": 166,
+      "height": 80,
+      "alpha": false
+    },
+    {
+      "path": "assets/collectibles/black-seed.png",
+      "width": 204,
+      "height": 195,
+      "alpha": true
+    },
+    {
+      "path": "assets/collectibles/gift.png",
+      "width": 237,
+      "height": 243,
+      "alpha": true
+    },
+    {
+      "path": "assets/collectibles/gold-seed.png",
+      "width": 195,
+      "height": 234,
+      "alpha": true
+    },
+    {
+      "path": "assets/collectibles/heart.png",
+      "width": 183,
+      "height": 162,
+      "alpha": true
+    },
+    {
+      "path": "assets/decor/arch-door.png",
+      "width": 287,
+      "height": 346,
+      "alpha": true
+    },
+    {
+      "path": "assets/decor/gift-stack.png",
+      "width": 237,
+      "height": 182,
+      "alpha": true
+    },
+    {
+      "path": "assets/decor/lantern.png",
+      "width": 103,
+      "height": 180,
+      "alpha": true
+    },
+    {
+      "path": "assets/decor/pine-garland.png",
+      "width": 210,
+      "height": 86,
+      "alpha": true
+    },
+    {
+      "path": "assets/decor/seed-sack.png",
+      "width": 316,
+      "height": 218,
+      "alpha": true
+    },
+    {
+      "path": "assets/decor/stone-wall.png",
+      "width": 298,
+      "height": 172,
+      "alpha": true
+    },
+    {
+      "path": "assets/decor/tree.png",
+      "width": 236,
+      "height": 340,
+      "alpha": true
+    },
+    {
+      "path": "assets/effects/gold-spark.png",
+      "width": 96,
+      "height": 96,
+      "alpha": true
+    },
+    {
+      "path": "assets/effects/snow-particle.png",
+      "width": 96,
+      "height": 96,
+      "alpha": true
+    },
+    {
+      "path": "assets/icons/cart.svg"
+    },
+    {
+      "path": "assets/icons/check.svg"
+    },
+    {
+      "path": "assets/icons/close.svg"
+    },
+    {
+      "path": "assets/icons/coupon.svg"
+    },
+    {
+      "path": "assets/icons/gift.svg"
+    },
+    {
+      "path": "assets/icons/heart.svg"
+    },
+    {
+      "path": "assets/icons/home.svg"
+    },
+    {
+      "path": "assets/icons/info.svg"
+    },
+    {
+      "path": "assets/icons/left.svg"
+    },
+    {
+      "path": "assets/icons/level.svg"
+    },
+    {
+      "path": "assets/icons/mute.svg"
+    },
+    {
+      "path": "assets/icons/pause.svg"
+    },
+    {
+      "path": "assets/icons/play.svg"
+    },
+    {
+      "path": "assets/icons/restart.svg"
+    },
+    {
+      "path": "assets/icons/right.svg"
+    },
+    {
+      "path": "assets/icons/settings.svg"
+    },
+    {
+      "path": "assets/icons/snowflake.svg"
+    },
+    {
+      "path": "assets/icons/sound.svg"
+    },
+    {
+      "path": "assets/icons/star.svg"
+    },
+    {
+      "path": "assets/icons/timer.svg"
+    },
+    {
+      "path": "assets/icons/trophy.svg"
+    },
+    {
+      "path": "assets/icons/user.svg"
+    },
+    {
+      "path": "assets/player/hero.png",
+      "width": 296,
+      "height": 293,
+      "alpha": true
+    },
+    {
+      "path": "assets/player/run-01.png",
+      "width": 256,
+      "height": 256,
+      "alpha": true
+    },
+    {
+      "path": "assets/player/run-02.png",
+      "width": 256,
+      "height": 256,
+      "alpha": true
+    },
+    {
+      "path": "assets/player/run-03.png",
+      "width": 256,
+      "height": 256,
+      "alpha": true
+    },
+    {
+      "path": "assets/player/run-04.png",
+      "width": 256,
+      "height": 256,
+      "alpha": true
+    },
+    {
+      "path": "assets/player/run-05.png",
+      "width": 256,
+      "height": 256,
+      "alpha": true
+    },
+    {
+      "path": "assets/player/run-sheet.png",
+      "width": 1280,
+      "height": 256,
+      "alpha": true
+    },
+    {
+      "path": "assets/reference/design-board.webp",
+      "width": 1672,
+      "height": 941,
+      "alpha": false
+    },
+    {
+      "path": "assets/reference/game-target.webp",
+      "width": 1672,
+      "height": 941,
+      "alpha": false
+    },
+    {
+      "path": "assets/ui/christmas-banner.png",
+      "width": 686,
+      "height": 150,
+      "alpha": true
+    },
+    {
+      "path": "assets/ui/logo-plaque.png",
+      "width": 404,
+      "height": 192,
+      "alpha": true
+    }
+  ]
+}

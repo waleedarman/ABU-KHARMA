@@ -48,16 +48,16 @@ export const PLATFORM = {
   },
   game: {
     maxHearts: 3,
-    /** No hard time limit; timer is informational only when disabled. */
-    enforceTimeLimit: false,
-    durationSeconds: 0,
-    maxScore: 100,
+    /** Three timed stages use their own duration in the seasonal game rules. */
+    enforceTimeLimit: true,
+    durationSeconds: 30,
+    maxScore: 560,
     maxDiscountPercent: 15,
     discountTiers: [
       { minScore: 0, percent: 0 },
-      { minScore: 30, percent: 5 },
-      { minScore: 60, percent: 10 },
-      { minScore: 90, percent: 15 },
+      { minScore: 100, percent: 5 },
+      { minScore: 280, percent: 10 },
+      { minScore: 560, percent: 15 },
     ],
     oneAttemptPerAccount: true,
     firstPurchaseOnly: true,

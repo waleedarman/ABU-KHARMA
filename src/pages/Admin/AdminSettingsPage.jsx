@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Gamepad2, Gift, Percent, ShoppingBag, Store } from 'lucide-react'
+import { Gamepad2, Gift, Percent, ShoppingBag, Store, TreePine } from 'lucide-react'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminAuth, AdminService } from '../../services'
 import { LoadingState, NoticeModal } from './AdminUi'
 
-const SECTIONS = ['store', 'loyalty', 'game', 'profile', 'security']
+const SECTIONS = ['store', 'loyalty', 'game', 'seasonal', 'profile', 'security']
 
 function tiersToText(tiers) {
   return (tiers || [])
@@ -49,6 +49,7 @@ function AdminSettingsPage() {
   const [settings, setSettings] = useState(null)
   const [loyalty, setLoyalty] = useState({})
   const [game, setGame] = useState({})
+  const [seasonal, setSeasonal] = useState('default')
   const [notice, setNotice] = useState(null)
   const [busy, setBusy] = useState(false)
   const initial = SECTIONS.includes(params.get('section') || '') ? params.get('section') : 'store'
@@ -59,6 +60,7 @@ function AdminSettingsPage() {
       { id: 'store', label: t.adminStore, hint: t.adminSettingsTabStoreHint },
       { id: 'loyalty', label: t.adminLoyaltySettings || t.adminLoyaltyTitle, hint: t.adminSettingsTabLoyaltyHint },
       { id: 'game', label: t.adminGameTitle, hint: t.adminSettingsTabGameHint },
+      { id: 'seasonal', label: t.seasonalAdminTitle, hint: t.seasonalAdminHint },
       { id: 'profile', label: t.adminProfile, hint: t.adminSettingsTabProfileHint },
       { id: 'security', label: t.adminSecurity, hint: t.adminSettingsTabSecurityHint },
     ],
@@ -81,11 +83,13 @@ function AdminSettingsPage() {
     setSettings(next)
     setLoyalty({ ...(next.loyalty || {}) })
     setGame(gameFormFromSettings(next.game))
+      setSeasonal(next.seasonal?.activeTheme || 'default')
     return AdminService.subscribe(() => {
       const fresh = AdminService.getSettings()
       setSettings(fresh)
       setLoyalty({ ...(fresh.loyalty || {}) })
       setGame(gameFormFromSettings(fresh.game))
+      setSeasonal(fresh.seasonal?.activeTheme || 'default')
     })
   }, [])
 
@@ -157,6 +161,23 @@ function AdminSettingsPage() {
         setNotice({ title: t.adminNoticeError, text: t.adminError, error: true })
       } else {
         setNotice({ title: t.adminNoticeSuccess, text: t.adminGameSaved || t.adminSettingsSaved })
+      }
+    } catch {
+      setNotice({ title: t.adminNoticeError, text: t.adminError, error: true })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function saveSeasonal() {
+    if (busy) return
+    setBusy(true)
+    try {
+      const result = await AdminService.updateSeasonalTheme(seasonal)
+      if (result && result.ok === false) {
+        setNotice({ title: t.adminNoticeError, text: t.adminError, error: true })
+      } else {
+        setNotice({ title: t.adminNoticeSuccess, text: t.seasonalSaved })
       }
     } catch {
       setNotice({ title: t.adminNoticeError, text: t.adminError, error: true })
@@ -505,6 +526,47 @@ function AdminSettingsPage() {
               <footer className="ak-admin-settings-panel__foot">
                 <p>{t.adminGameSaveHint || t.adminSettingsLead}</p>
                 <button type="button" className="ak-admin-btn ak-admin-btn--primary" onClick={saveGame} disabled={busy}>
+                  {busy ? '…' : t.save}
+                </button>
+              </footer>
+            </div>
+          ) : null}
+
+          {section === 'seasonal' ? (
+            <div className="ak-admin-settings-panel">
+              <header className="ak-admin-settings-panel__head">
+                <div>
+                  <h2>{t.seasonalAdminTitle}</h2>
+                  <p>{t.seasonalAdminHint}</p>
+                </div>
+              </header>
+              <div className="ak-admin-settings-group">
+                <div className="ak-admin-settings-group__head">
+                  <span className="ak-admin-settings-group__icon is-gold" aria-hidden="true">
+                    <TreePine size={16} strokeWidth={1.9} />
+                  </span>
+                  <div>
+                    <strong>{t.seasonalChristmasMode}</strong>
+                    <em>{seasonal === 'christmas' ? t.seasonalActive : t.seasonalInactive}</em>
+                  </div>
+                </div>
+                <label className="ak-admin-check">
+                  <input
+                    type="checkbox"
+                    checked={seasonal === 'christmas'}
+                    onChange={(event) => setSeasonal(event.target.checked ? 'christmas' : 'default')}
+                  />
+                  {t.seasonalEnable}
+                </label>
+                <div className="ak-admin-loyalty-rules__preview ak-seasonal-admin-preview" aria-live="polite">
+                  <span>{t.seasonalPreview}</span>
+                  <strong>{seasonal === 'christmas' ? `${t.seasonalGreeting} · ${t.seasonalSlogan}` : t.seasonalOriginalPreview}</strong>
+                  <i aria-hidden="true" />
+                </div>
+              </div>
+              <footer className="ak-admin-settings-panel__foot">
+                <p>{t.seasonalAdminHint}</p>
+                <button type="button" className="ak-admin-btn ak-admin-btn--primary" onClick={saveSeasonal} disabled={busy}>
                   {busy ? '…' : t.save}
                 </button>
               </footer>

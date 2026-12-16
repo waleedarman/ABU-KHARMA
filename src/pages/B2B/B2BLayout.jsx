@@ -9,6 +9,7 @@ import { AuthService, CommercialOrderService, NotificationService } from '../../
 import { businessKeyFromSession } from '../../services/mockDb'
 import { readRequestDraft } from './requestDraft'
 import './B2BTheme.css'
+import SeasonalAnnouncementBar from '../../seasonal/SeasonalAnnouncementBar'
 
 function IconBell() {
   return (
@@ -106,6 +107,7 @@ function B2BLayout() {
 
   return (
     <div className={`ak-b2b ak-app${isHome ? ' ak-b2b--home' : ''}`} dir={isRtl ? 'rtl' : 'ltr'} ref={rootRef}>
+      <SeasonalAnnouncementBar />
       <header className="ak-b2b-refnav">
         <div className="ak-b2b-refnav__inner">
           <Link to="/unternehmen" className="ak-b2b-refnav__brand">

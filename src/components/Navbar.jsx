@@ -5,6 +5,8 @@ const logo = siteImages['/images/brand/logo-horizontal.png']
 import { getCurrentUser, getSession, isB2BLoggedIn, isB2CLoggedIn, signOut } from '../auth/mockAuth'
 import { getCartCount, subscribeCart } from '../shop/cart'
 import { useLanguage } from '../i18n/LanguageContext'
+import { useSeasonalTheme } from '../seasonal/SeasonalThemeContext.js'
+import SeasonalNavGarland from '../seasonal/SeasonalNavGarland'
 import flagDe from '@ak-login/flag-de.png'
 import './Navbar.css'
 
@@ -51,6 +53,7 @@ function Navbar() {
   const { pathname, hash } = useLocation()
   const navigate = useNavigate()
   const { lang, setLang, t, isRtl } = useLanguage()
+  const { isChristmas } = useSeasonalTheme()
   const session = useMemo(() => getSession(), [pathname])
   const user = useMemo(() => getCurrentUser(), [pathname])
   const b2c = isB2CLoggedIn()
@@ -106,9 +109,16 @@ function Navbar() {
 
   return (
     <header className={`ak-navbar${isRtl ? ' is-rtl' : ''}`} ref={rootRef} dir={isRtl ? 'rtl' : 'ltr'}>
+      <SeasonalNavGarland />
       <div className="ak-navbar__inner">
         <NavLink to="/unsere-geschichte" className="ak-navbar__brand">
           <img src={logo} alt="Abu Kharma Nablus — Since 1918" className="ak-navbar__logo" />
+          {isChristmas && (
+            <svg className="ak-navbar__seasonal-mark" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="m10 1.5 2.3 5.1 5.6.5-4.2 3.7 1.3 5.6-5-2.9-5 2.9 1.3-5.6-4.2-3.7 5.6-.5L10 1.5Z" />
+              <circle cx="10" cy="10" r="1.3" />
+            </svg>
+          )}
         </NavLink>
 
         <nav className="ak-navbar__nav" aria-label={t.navMainAria}>

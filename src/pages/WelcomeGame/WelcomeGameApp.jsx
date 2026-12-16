@@ -1,24 +1,27 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
-import WelcomeScreen from './WelcomeScreen'
 import GameScreen from './GameScreen'
 import ResultsScreen from './ResultsScreen'
+import WelcomeScreen from './WelcomeScreen'
 import { createGameAudio } from '../../game/sound'
-import { clearGameForceStart, peekGameForceStart } from '../../game/gameStorage'
+import { clearGameForceStart } from '../../game/gameStorage'
 import { AuthService, GameService } from '../../services'
+import { useLanguage } from '../../i18n/LanguageContext'
+import { getSeasonalTheme } from '../../game/seasonalThemes'
+import { useSeasonalTheme } from '../../seasonal/SeasonalThemeContext.js'
 import './WelcomeGame.css'
-
-function isForceStartRequest(searchParams) {
-  return searchParams?.get?.('start') === '1' || peekGameForceStart()
-}
 
 function WelcomeGameApp() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const autoStartRef = useRef(searchParams.get('start') === '1')
   const [audio] = useState(() => createGameAudio())
-  const [eligible, setEligible] = useState(null)
-  const [screen, setScreen] = useState('welcome')
-  const [result, setResult] = useState({ score: 0, discountPercent: 0 })
+  const [screen, setScreen] = useState('loading')
+  const [eligibility, setEligibility] = useState(null)
+  const [result, setResult] = useState({ score: 0, discountPercent: 0, highestCompletedLevel: 0, verified: false })
+  const { t } = useLanguage()
+  const { activeTheme } = useSeasonalTheme()
+  const theme = getSeasonalTheme(activeTheme)
 
   const loggedIn = AuthService.isB2CLoggedIn()
 
@@ -31,45 +34,44 @@ function WelcomeGameApp() {
     let alive = true
     GameService.isEligibleToPlay().then(async (check) => {
       if (!alive) return
-      setEligible(check)
+      setEligibility(check)
       const state = await GameService.getState()
+      if (!alive) return
       if (state?.completed) {
-        setResult({ score: state.score, discountPercent: state.discountPercent })
+        const savedDiscount = Number(state.discountPercent) || 0
+        const oldSavedReward = !state.rewardStatus && savedDiscount > 0
+        setResult({ score: state.score, discountPercent: savedDiscount, highestCompletedLevel: state.highestCompletedLevel || (savedDiscount >= 15 ? 3 : savedDiscount >= 10 ? 2 : savedDiscount >= 5 ? 1 : 0), verified: state.rewardStatus === 'validated' || oldSavedReward })
         setScreen('results')
-      } else if (isForceStartRequest(searchParams) && check.ok) {
+      } else if (check.ok) {
         clearGameForceStart()
-        audio.unlock()
-        setScreen('playing')
-        if (searchParams.get('start') === '1') navigate('/willkommensspiel', { replace: true })
+        if (autoStartRef.current) {
+          autoStartRef.current = false
+          audio.unlock()
+          setScreen('playing')
+          navigate('/willkommensspiel', { replace: true })
+        } else setScreen('welcome')
       } else {
-        setScreen('welcome')
+        setScreen('unavailable')
       }
     })
     return () => {
       alive = false
     }
-  }, [searchParams, audio, navigate, loggedIn])
-
-  const handleStart = useCallback(async () => {
-    const check = await GameService.isEligibleToPlay()
-    setEligible(check)
-    if (!check.ok) return
-    audio.unlock()
-    audio.playClick()
-    clearGameForceStart()
-    setScreen('playing')
-  }, [audio])
+  }, [audio, navigate, loggedIn])
 
   const handleComplete = useCallback(
-    async ({ score, discountPercent }) => {
-      const saved = await GameService.saveAttempt({ score, discountPercent })
+    async ({ score, levelScores }) => {
+      const saved = await GameService.saveAttempt({ score, levelScores })
       if (!saved.ok) {
+        setResult({ score, discountPercent: 0, highestCompletedLevel: 0, verified: false })
         setScreen('results')
         return
       }
       const payload = {
         score: saved.state.score,
         discountPercent: saved.state.discountPercent,
+        highestCompletedLevel: saved.state.highestCompletedLevel || 0,
+        verified: saved.state.rewardStatus === 'validated',
       }
       setResult(payload)
       const pending = AuthService.peekPendingIntent()
@@ -78,45 +80,26 @@ function WelcomeGameApp() {
         AuthService.consumePendingIntent()
         return
       }
-      navigate('/unsere-geschichte', {
-        replace: true,
-        state: { welcomeGameReward: payload },
-      })
+      setScreen('results')
     },
     [navigate],
   )
-
-  const viewResults = useCallback(() => {
-    audio.playClick()
-    setScreen('results')
-  }, [audio])
-
-  const content = useMemo(() => {
-    if (screen === 'playing') {
-      return <GameScreen audio={audio} onComplete={handleComplete} />
-    }
-    if (screen === 'results') {
-      return <ResultsScreen score={result.score} discountPercent={result.discountPercent} />
-    }
-    return (
-      <WelcomeScreen
-        onStart={handleStart}
-        alreadyCompleted={Boolean(eligible && !eligible.ok && eligible.reason === 'already-played')}
-        onViewResults={viewResults}
-      />
-    )
-  }, [screen, audio, handleComplete, handleStart, result, viewResults, eligible])
 
   if (!loggedIn) {
     AuthService.setPendingIntent({ next: '/willkommensspiel', welcomeGameEligible: true })
     return <Navigate to="/anmelden" replace state={{ next: '/willkommensspiel' }} />
   }
 
-  if (eligible && !eligible.ok && eligible.reason === 'already-purchased') {
+  const beginGame = () => {
+    audio.unlock()
+    setScreen('playing')
+  }
+
+  if (eligibility && !eligibility.ok && eligibility.reason === 'already-purchased') {
     return (
       <main className="ak-wg-shell" style={{ padding: 48, textAlign: 'center' }}>
-        <h1>Willkommensspiel</h1>
-        <p>Der Erstabschlag gilt nur vor der ersten Bestellung.</p>
+        <h1>{t.gameWelcomeTitle}</h1>
+        <p>{t.gameFirstPurchaseOnly}</p>
         <button type="button" onClick={() => navigate('/konto')}>
           Zum Konto
         </button>
@@ -124,7 +107,28 @@ function WelcomeGameApp() {
     )
   }
 
-  return content
+  if (screen === 'welcome') return <WelcomeScreen onPlay={beginGame} />
+  if (screen === 'loading') {
+    return (
+      <main className="ak-wg-loading" aria-live="polite">
+        {theme.assets.logo && <img src={theme.assets.logo} alt="Abu Kharma" />}
+        <span className="ak-wg-loading__spinner" aria-hidden="true" />
+        <p>{t.gameLoading}</p>
+      </main>
+    )
+  }
+  if (screen === 'playing') return <GameScreen audio={audio} onComplete={handleComplete} />
+  if (screen === 'results') return <ResultsScreen {...result} />
+  if (screen === 'unavailable') {
+    return (
+      <main className="ak-wg-shell" style={{ padding: 48, textAlign: 'center' }}>
+        <h1>{t.gameWelcomeTitle}</h1>
+        <p>{t.gameUnavailable}</p>
+      </main>
+    )
+  }
+  return null
 }
 
 export default WelcomeGameApp
+

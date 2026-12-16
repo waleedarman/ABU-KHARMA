@@ -89,8 +89,19 @@
 
 @media (max-width: 560px) {
   .ak-footer__inner {
-    grid-template-columns: 1fr;
-    gap: 22px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    column-gap: 18px;
+    row-gap: 18px;
     width: min(1200px, calc(100% - 28px));
+    padding: 24px 0 28px;
   }
+
+  .ak-footer__brand { grid-column: 1 / -1; padding: 0; }
+  .ak-footer.is-rtl .ak-footer__brand { padding: 0; }
+  .ak-footer__logo { height: 42px; }
+  .ak-footer__motto { max-width: 22rem; margin-top: 7px; font-size: 12.5px; }
+  .ak-footer__heading { margin-bottom: 7px; font-size: 14px; }
+  .ak-footer__list { gap: 3px; }
+  .ak-footer__list a { display: block; padding: 2px 0; font-size: 12.5px; line-height: 1.3; }
 }

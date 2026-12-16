@@ -4,6 +4,7 @@ import { getSizeById, getSizesForProduct } from '../../data/products'
 import { CartService, InventoryService, ProductService } from '../../services'
 import { useLanguage } from '../../i18n/LanguageContext'
 import './ProductDetail.css'
+import { useSeasonalTheme } from '../../seasonal/SeasonalThemeContext.js'
 
 function AccordionItem({ id, title, openId, setOpenId, children }) {
   const open = openId === id
@@ -29,6 +30,7 @@ function ProductDetailPage() {
   const { slug } = useParams()
   const navigate = useNavigate()
   const { t, tf, isRtl } = useLanguage()
+  const { isChristmas } = useSeasonalTheme()
   const [product, setProduct] = useState(() => ProductService.getBySlug(slug))
   const [stockBySize, setStockBySize] = useState({})
 
@@ -163,6 +165,7 @@ function ProductDetailPage() {
 
           <section className="ak-pdp__buy">
             <p className="ak-pdp__badge">{product.badge}</p>
+            {isChristmas && <p className="ak-seasonal-product-badge ak-seasonal-product-badge--detail">{t.seasonalProductBadge}</p>}
             <h1 className="ak-pdp__title">{displayName}</h1>
             <p className="ak-pdp__price">{size.price}</p>
             <p className="ak-pdp__stock">

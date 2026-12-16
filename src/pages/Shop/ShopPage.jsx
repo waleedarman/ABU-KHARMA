@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { InventoryService, ProductService } from '../../services'
 import { useLanguage } from '../../i18n/LanguageContext'
 import './Shop.css'
+import { useSeasonalTheme } from '../../seasonal/SeasonalThemeContext.js'
 
 const shopCards = {
   'qizha-paste': { image: '/images/collection-redesign/qizha.webp', icon: Store },
@@ -21,6 +22,7 @@ function resolveCopy(product, t) {
 
 function ShopPage() {
   const { t, isRtl } = useLanguage()
+  const { isChristmas } = useSeasonalTheme()
   const discoverLabel = (t.shopDiscover || '').replace(/\s*[→←]\s*$/u, '').trim()
   const [params, setParams] = useSearchParams()
   const query = (params.get('q') || '').trim().toLowerCase()
@@ -108,6 +110,7 @@ function ShopPage() {
                   style={{ animationDelay: `${index * 90}ms` }}
                 >
                   <Link to={`/shop/${product.slug}`} className="ak-shop-product__card">
+                    {isChristmas && <span className="ak-seasonal-product-badge">{t.seasonalProductBadge}</span>}
                     <span className="ak-shop-product__icon" aria-hidden="true">
                       <Icon size={22} strokeWidth={1.9} />
                     </span>

@@ -10,17 +10,24 @@ import infoIcon from '@ak-game/results/info-icon.png'
 import couponLogo from '@ak-game/results/coupon-logo.png'
 import couponLeaf from '@ak-game/results/coupon-leaf.png'
 import { GAME_CONFIG } from '../../game/gameConfig'
+import { getSeasonalTheme } from '../../game/seasonalThemes'
+import { useLanguage } from '../../i18n/LanguageContext'
+import { useSeasonalTheme } from '../../seasonal/SeasonalThemeContext.js'
 
-function ResultsScreen({ score, discountPercent }) {
+function ResultsScreen({ score, discountPercent, highestCompletedLevel = 0, verified = false }) {
+  const { t, tf } = useLanguage()
+  const { activeTheme, isChristmas } = useSeasonalTheme()
+  const theme = getSeasonalTheme(activeTheme)
   const displayScore = Math.max(0, Math.min(GAME_CONFIG.maxScore, Number(score) || 0))
-  const discount = Math.max(
+  const discount = verified ? Math.max(
     0,
     Math.min(GAME_CONFIG.maxDiscountPercent, Number(discountPercent) || 0),
-  )
+  ) : 0
 
   return (
     <main className="ak-wg-shell">
       <div className="ak-wg-frame ak-wg-results">
+        {isChristmas && verified && discount > 0 && <div className="ak-wg-results__celebration" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} style={{ '--spark-x': `${(index * 37) % 100}%`, '--spark-delay': `${(index % 6) * -0.4}s`, backgroundImage: `url("${theme.assets.goldSpark}")` }} />)}</div>}
         <div className="ak-wg-results__art" aria-hidden="true">
           <img src={heritage} alt="" className="ak-wg-results__heritage" />
           <div className="ak-wg-results__fade" />
@@ -28,47 +35,48 @@ function ResultsScreen({ score, discountPercent }) {
 
         <div className="ak-wg-results__panel">
           <img src={logo} alt="Abu Kharma Nablus — Since 1918" className="ak-wg-logo" />
-          <h1 className="ak-wg-title">Herzlichen Glückwunsch!</h1>
+          <h1 className="ak-wg-title">{verified && discount > 0 ? t.storyGameRewardEyebrow : t.gameRewardNoDiscountTitle}</h1>
           <img src={divider} alt="" className="ak-wg-divider" />
-          <p className="ak-wg-subtitle">
-            Sie haben das ABU KHARMA Willkommensspiel erfolgreich abgeschlossen.
-          </p>
+          <p className="ak-wg-subtitle">{verified && discount > 0 ? t.storyGameRewardLead : t.gameResultsLead}</p>
 
           <div className="ak-wg-stats">
             <article className="ak-wg-stat">
               <img src={trophy} alt="" className="ak-wg-stat__icon" />
-              <p className="ak-wg-stat__label">Ihre Punktzahl</p>
+              <p className="ak-wg-stat__label">{t.storyGameRewardScoreLabel}</p>
               <p className="ak-wg-stat__value">
                 {displayScore} / {GAME_CONFIG.maxScore}
               </p>
             </article>
             <article className="ak-wg-stat">
               <img src={gift} alt="" className="ak-wg-stat__icon" />
-              <p className="ak-wg-stat__label">Ihr Willkommensrabatt</p>
+              <p className="ak-wg-stat__label">{t.storyGameRewardDiscountLabel}</p>
               <p className="ak-wg-stat__value">{discount}%</p>
             </article>
           </div>
 
-          <div className="ak-wg-coupon" aria-label={`${discount}% Rabattgutschein`}>
+          <p className="ak-wg-results__level">{t.gameHighestLevel}: {highestCompletedLevel || '—'}</p>
+          <p className={`ak-wg-results__status${verified && discount > 0 ? ' is-verified' : ''}`} role="status">{verified && discount > 0 ? t.gameRewardVerified : t.gameRewardUnverified}</p>
+
+          {verified && discount > 0 && <div className="ak-wg-coupon" aria-label={`${discount}% Rabattgutschein`}>
             <div className="ak-wg-coupon__brand">
               <img src={couponLogo} alt="Abu Kharma" />
             </div>
             <div className="ak-wg-coupon__offer">
-              <p className="ak-wg-coupon__percent">{discount}% Rabatt</p>
-              <p className="ak-wg-coupon__note">Nur für Ihren ersten Einkauf</p>
+            <p className="ak-wg-coupon__percent">{tf('storyGameRewardTitle', { discount })}</p>
+            <p className="ak-wg-coupon__note">{t.storyGameRewardLead}</p>
             </div>
             <div className="ak-wg-coupon__stub">
               <img src={couponLeaf} alt="" />
             </div>
-          </div>
+          </div>}
 
-          <div className="ak-wg-info">
+          {verified && discount > 0 && <div className="ak-wg-info">
             <img src={infoIcon} alt="" />
-            <p>Ihr Spielversuch ist abgeschlossen und kann nicht wiederholt werden.</p>
-          </div>
+            <p>{t.gameFirstPurchaseOnly}</p>
+          </div>}
 
           <Link to="/shop" className="ak-wg-btn">
-            Jetzt einkaufen <span aria-hidden="true">→</span>
+            {t.storyGameRewardShopCta} <span aria-hidden="true">→</span>
           </Link>
         </div>
 

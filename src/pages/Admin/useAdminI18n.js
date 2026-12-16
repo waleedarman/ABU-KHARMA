@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { fill, formatDate, formatDateTime, formatEuro, formatNumber } from '../../i18n/format'
 import { adminAr } from '../../i18n/adminTranslations'
 import { siteAr } from '../../i18n/siteTranslations'
+import { storyAr } from '../../i18n/storyTranslations'
 
 try {
   localStorage.removeItem('abu-kharma-admin-lang')
@@ -10,7 +11,7 @@ try {
 }
 
 /** Admin Arabic pack only — never DE/EN, never site LanguageContext. */
-const ADMIN_AR = { ...siteAr, ...adminAr }
+const ADMIN_AR = { ...siteAr, ...storyAr, ...adminAr }
 
 /** Admin is Arabic-only — does not change global site language (B2C/B2B). */
 export function useAdminI18n() {
