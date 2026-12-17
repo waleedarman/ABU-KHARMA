@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
 import { useAdminPageLoad } from './useAdminPageLoad'
+import { adminCacheGet, adminCacheSet } from './adminCache'
+import { prefetchAdminCore } from './adminPrefetch'
 import { EmptyState, Metrics, Modal, PageSkeleton, Status, statusTone } from './AdminUi'
 
 const EMPTY_OVERVIEW = {
@@ -28,7 +30,9 @@ const EMPTY_OVERVIEW = {
 
 function AdminOverviewPage() {
   const { t, tf, formatEuro, formatDateTime } = useAdminI18n()
-  const [data, setData] = useState(null)
+  const cacheKey = 'admin:overview-30'
+  const cached = adminCacheGet(cacheKey)
+  const [data, setData] = useState(() => cached || null)
   const [range, setRange] = useState('30')
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [metricModal, setMetricModal] = useState(null)
@@ -39,14 +43,19 @@ function AdminOverviewPage() {
       const days = Number(range) || 30
       const from = Date.now() - days * 86400000
       try {
-        setData(await AdminService.getOverview({ from }))
+        if (days === 30) await prefetchAdminCore()
+        const overview =
+          (days === 30 && adminCacheGet(cacheKey)) ||
+          (await AdminService.getOverview({ from }))
+        if (days === 30) adminCacheSet(cacheKey, overview)
+        setData(overview)
       } catch (err) {
         console.warn('[AdminOverview] getOverview failed', err)
         setData(EMPTY_OVERVIEW)
       }
     },
     [range],
-    { onFailsafe: () => setData((prev) => prev || EMPTY_OVERVIEW) },
+    { initialReady: Boolean(cached) },
   )
 
   const attention = useMemo(() => {

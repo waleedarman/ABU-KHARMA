@@ -24,6 +24,7 @@ const logo = siteImages['/images/brand/logo-horizontal.png']
 import { AdminAuth, AdminService } from '../../services'
 import { ensureAdminDemoSeed } from '../../services/adminDemoSeed'
 import { withTimeout } from '../../lib/async'
+import { prefetchAdminCore } from './adminPrefetch'
 import { useAdminI18n } from './useAdminI18n'
 import './AdminTheme.css'
 
@@ -151,10 +152,11 @@ function AdminLayout() {
     // When Supabase is live, do not inject localStorage demo orders/customers.
     if (import.meta.env.VITE_SUPABASE_URL) {
       AdminService.loadRemoteSettings?.()
+      if (adminLoggedIn) prefetchAdminCore()
     } else {
       ensureAdminDemoSeed()
     }
-  }, [])
+  }, [adminLoggedIn])
 
   useEffect(() => {
     const activeGroup = NAV.find((g) =>

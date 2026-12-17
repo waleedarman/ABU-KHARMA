@@ -148,41 +148,24 @@ function AdminAiPage() {
   const threadRef = useRef(null)
   const inputRef = useRef(null)
 
-  useAdminPageLoad(
-    async () => {
-      try {
-        setOverview(await AdminService.getOverview())
-      } catch (err) {
-        console.warn('[AdminAi] overview failed', err)
-        setOverview({
-          revenueTotal: 0,
-          revenueB2C: 0,
-          revenueB2B: 0,
-          ordersTotal: 0,
-          pendingB2B: 0,
-          lowStock: [],
-          chart: [],
-          recentOrders: [],
-          activity: [],
-        })
-      }
-    },
-    [],
-    {
-      onFailsafe: () =>
-        setOverview((prev) => prev || {
-          revenueTotal: 0,
-          revenueB2C: 0,
-          revenueB2B: 0,
-          ordersTotal: 0,
-          pendingB2B: 0,
-          lowStock: [],
-          chart: [],
-          recentOrders: [],
-          activity: [],
-        }),
-    },
-  )
+  useAdminPageLoad(async () => {
+    try {
+      setOverview(await AdminService.getOverview())
+    } catch (err) {
+      console.warn('[AdminAi] overview failed', err)
+      setOverview({
+        revenueTotal: 0,
+        revenueB2C: 0,
+        revenueB2B: 0,
+        ordersTotal: 0,
+        pendingB2B: 0,
+        lowStock: [],
+        chart: [],
+        recentOrders: [],
+        activity: [],
+      })
+    }
+  })
 
   useEffect(() => {
     setMessages([{ id: 'welcome', role: 'assistant', text: t.adminAiWelcome }])

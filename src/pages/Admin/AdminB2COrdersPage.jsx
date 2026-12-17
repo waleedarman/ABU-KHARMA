@@ -4,6 +4,7 @@ import { useAdminI18n } from './useAdminI18n'
 import { AdminService, ORDER_STATUS } from '../../services'
 import { useAdminPageLoad } from './useAdminPageLoad'
 import { adminCacheGet, adminCacheSet } from './adminCache'
+import { prefetchAdminCore } from './adminPrefetch'
 import { adminOrderStatusLabel, adminProductLabel, adminSizeLabel } from './adminLabels'
 import { DataTable, Modal, NoticeModal, PageSkeleton, Status, statusTone } from './AdminUi'
 
@@ -79,6 +80,9 @@ function AdminB2COrdersPage() {
 
   const ready = useAdminPageLoad(
     async () => {
+      await prefetchAdminCore()
+      const warm = adminCacheGet(B2C_CACHE_KEY)
+      if (warm) setAllOrders(warm)
       const list = await AdminService.listB2COrders({ query: '', status: '' })
       adminCacheSet(B2C_CACHE_KEY, list)
       setAllOrders(list)
@@ -88,7 +92,7 @@ function AdminB2COrdersPage() {
       }
     },
     [],
-    { initialReady: Boolean(cached) },
+    { initialReady: Array.isArray(cached) && cached.length > 0 },
   )
 
   const statuses = useMemo(() => Object.values(ORDER_STATUS), [])

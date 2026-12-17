@@ -2,12 +2,17 @@ import { useMemo, useState } from 'react'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
 import { useAdminPageLoad } from './useAdminPageLoad'
+import { adminCacheGet, adminCacheSet } from './adminCache'
+import { prefetchAdminCore } from './adminPrefetch'
 import { adminProductLabel, adminSizeLabel } from './adminLabels'
 import { DataTable, EmptyState, Modal, NoticeModal, PageSkeleton, Status } from './AdminUi'
 
 function AdminInventoryPage() {
   const { t, tf, formatDateTime } = useAdminI18n()
-  const [data, setData] = useState({ rows: [], movements: [], threshold: 15 })
+  const cachedInv = adminCacheGet('admin:inventory')
+  const [data, setData] = useState(
+    () => cachedInv || { rows: [], movements: [], threshold: 15 },
+  )
   const [delta, setDelta] = useState('5')
   const [note, setNote] = useState('')
   const [target, setTarget] = useState(null)
@@ -20,17 +25,23 @@ function AdminInventoryPage() {
   const [confirm, setConfirm] = useState(null)
   const [busy, setBusy] = useState(false)
 
-  const ready = useAdminPageLoad(async () => {
-    const next = await AdminService.getInventory()
-    setData(next)
-    setThresholdDraft(String(next.threshold ?? 15))
-    if (target) {
-      const refreshed = next.rows.find(
-        (r) => r.productId === target.productId && String(r.sizeId) === String(target.sizeId),
-      )
-      if (refreshed) setTarget(refreshed)
-    }
-  })
+  const ready = useAdminPageLoad(
+    async () => {
+      await prefetchAdminCore()
+      const next = adminCacheGet('admin:inventory') || (await AdminService.getInventory())
+      adminCacheSet('admin:inventory', next)
+      setData(next)
+      setThresholdDraft(String(next.threshold ?? 15))
+      if (target) {
+        const refreshed = next.rows.find(
+          (r) => r.productId === target.productId && String(r.sizeId) === String(target.sizeId),
+        )
+        if (refreshed) setTarget(refreshed)
+      }
+    },
+    [],
+    { initialReady: Boolean(cachedInv?.rows?.length) },
+  )
 
   const filterTabs = useMemo(
     () => [

@@ -41,25 +41,14 @@ function AdminGamePage() {
   const [filter, setFilter] = useState('')
   const [selected, setSelected] = useState(null)
 
-  useAdminPageLoad(
-    async () => {
-      const next = await AdminService.getGameAdmin()
-      setData(next)
-      if (selected) {
-        const refreshed = next.participations.find((p) => p.customerKey === selected.customerKey)
-        setSelected(refreshed || null)
-      }
-    },
-    [],
-    {
-      onFailsafe: () =>
-        setData((prev) => prev || {
-          config: { enabled: true },
-          participations: [],
-          stats: { attempts: 0, redeemed: 0, conversion: 0, avgDiscount: 0 },
-        }),
-    },
-  )
+  useAdminPageLoad(async () => {
+    const next = await AdminService.getGameAdmin()
+    setData(next)
+    if (selected) {
+      const refreshed = next.participations.find((p) => p.customerKey === selected.customerKey)
+      setSelected(refreshed || null)
+    }
+  })
 
   const enabled = data?.config?.enabled !== false
   const maxDiscount = Number(data?.config?.maxDiscountPercent || 15)

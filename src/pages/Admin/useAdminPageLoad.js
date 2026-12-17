@@ -3,27 +3,16 @@ import { subscribeLoad } from '../../lib/async'
 import { AdminService } from '../../services'
 
 /**
- * Instant admin page open: ready from the first paint when cache/seed exists.
- * Remote fetch runs in the background; optional onFailsafe only if still empty.
+ * Admin page load helper.
+ * - If we already have cached/prefetched data → ready immediately (show real rows)
+ * - Otherwise keep skeleton until the fetch finishes — never flash an empty table
+ *   and pretend the page is "done".
  */
-export function useAdminPageLoad(load, deps = [], { onFailsafe, initialReady = false } = {}) {
+export function useAdminPageLoad(load, deps = [], { initialReady = false } = {}) {
   const [ready, setReady] = useState(initialReady)
 
   useEffect(() => {
     let alive = true
-    let failsafe = null
-
-    if (!initialReady) {
-      failsafe = setTimeout(() => {
-        if (!alive) return
-        try {
-          onFailsafe?.()
-        } catch (err) {
-          console.warn('[useAdminPageLoad] failsafe', err)
-        }
-        setReady(true)
-      }, 400)
-    }
 
     const stop = subscribeLoad(
       (cb) => AdminService.subscribe(cb),
@@ -38,7 +27,6 @@ export function useAdminPageLoad(load, deps = [], { onFailsafe, initialReady = f
 
     return () => {
       alive = false
-      if (failsafe) clearTimeout(failsafe)
       stop()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- caller controls deps

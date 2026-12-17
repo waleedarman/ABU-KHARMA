@@ -53,20 +53,15 @@ function AdminFinancePage() {
   const [notice, setNotice] = useState(null)
   const [busy, setBusy] = useState(false)
 
-  const ready = useAdminPageLoad(
-    async () => {
-      const from = Date.now() - Number(range) * 86400000
-      const finance = await AdminService.getFinance({ from })
-      setData(finance)
-      if (selected) {
-        const refreshed = (finance.b2bInvoices || []).find((inv) => inv.id === selected.id)
-        setSelected(refreshed || null)
-      }
-    },
-    [range],
-    { onFailsafe: () => setData((prev) => prev || EMPTY_FINANCE) },
-  )
-  void ready
+  useAdminPageLoad(async () => {
+    const from = Date.now() - Number(range) * 86400000
+    const finance = await AdminService.getFinance({ from })
+    setData(finance || EMPTY_FINANCE)
+    if (selected) {
+      const refreshed = (finance.b2bInvoices || []).find((inv) => inv.id === selected.id)
+      setSelected(refreshed || null)
+    }
+  }, [range])
 
   const invoices = data?.b2bInvoices || []
   const discounts = data?.discounts || []

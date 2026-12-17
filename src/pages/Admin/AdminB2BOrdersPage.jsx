@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { AdminService, CommercialOrderService, COMMERCIAL_STATUS } from '../../services'
 import { useAdminPageLoad } from './useAdminPageLoad'
 import { adminCacheGet, adminCacheSet } from './adminCache'
+import { prefetchAdminCore } from './adminPrefetch'
 import { adminCommercialStatusLabel, adminProductLabel, adminSizeLabel } from './adminLabels'
 
 const B2B_CACHE_KEY = 'admin:b2b-orders'
@@ -81,6 +82,9 @@ function AdminB2BOrdersPage() {
 
   const ready = useAdminPageLoad(
     async () => {
+      await prefetchAdminCore()
+      const warm = adminCacheGet(B2B_CACHE_KEY)
+      if (warm) setOrders(warm)
       const list = await AdminService.listB2BOrders({ query: '', status: '' })
       adminCacheSet(B2B_CACHE_KEY, list)
       setOrders(list)
@@ -98,7 +102,7 @@ function AdminB2BOrdersPage() {
       }
     },
     [],
-    { initialReady: Boolean(cached) },
+    { initialReady: Array.isArray(cached) && cached.length > 0 },
   )
 
   const rows = useMemo(() => (tab ? orders.filter((order) => order.status === tab) : orders), [orders, tab])

@@ -5,6 +5,8 @@
  *
  * IMPORTANT: never call supabase.auth.getSession() inside onAuthStateChange —
  * that deadlocks the auth client and freezes every subsequent API call.
+ *
+ * JWT admin role unlocks the shell immediately; profile is enrichment only.
  */
 
 import { supabase } from '../lib/supabaseClient'
@@ -28,9 +30,24 @@ function isAdminRole(role) {
   return ['admin', 'superadmin', 'operations', 'finance'].includes(role)
 }
 
+function buildAdmin(session, profile, role) {
+  return {
+    email: session.user.email,
+    name:
+      [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') ||
+      profile?.company_name ||
+      session.user.email ||
+      'Abu Kharma Admin',
+    role: role || 'admin',
+    signedInAt: Date.parse(session.user.last_sign_in_at || '') || Date.now(),
+    userId: session.user.id,
+  }
+}
+
 let cached = { session: null, profile: null, admin: null }
 let ready = null
 let authListenerBound = false
+let profileInflight = null
 
 async function fetchProfile(userId) {
   if (!userId) return null
@@ -46,28 +63,63 @@ async function fetchProfile(userId) {
   return result?.data || null
 }
 
+function enrichProfileInBackground(session) {
+  const userId = session?.user?.id
+  if (!userId) return
+  if (profileInflight === userId) return
+  profileInflight = userId
+  fetchProfile(userId)
+    .then((profile) => {
+      if (cached.session?.user?.id !== userId) return
+      cached = { ...cached, profile }
+      if (cached.admin) {
+        cached.admin = buildAdmin(cached.session, profile, cached.admin.role)
+        emit()
+      }
+    })
+    .finally(() => {
+      if (profileInflight === userId) profileInflight = null
+    })
+}
+
 async function applySession(session) {
   const nextSession = session || null
-  let profile = null
-  if (nextSession?.user?.id) {
-    profile = await fetchProfile(nextSession.user.id)
+  if (!nextSession?.user) {
+    cached = { session: null, profile: null, admin: null }
+    return cached
   }
-  const role = roleFromSession(nextSession, profile)
-  const admin =
-    nextSession && isAdminRole(role)
-      ? {
-          email: nextSession.user.email,
-          name:
-            [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') ||
-            profile?.company_name ||
-            'Abu Kharma Admin',
-          role: role || 'admin',
-          signedInAt: Date.parse(nextSession.user.last_sign_in_at || '') || Date.now(),
-          userId: nextSession.user.id,
-        }
-      : null
 
+  const jwtRole = nextSession.user.app_metadata?.role || ''
+  if (isAdminRole(jwtRole)) {
+    // Fast path: JWT already proves admin — unlock UI + start data prefetch now.
+    cached = {
+      session: nextSession,
+      profile: cached.profile?.id === nextSession.user.id ? cached.profile : null,
+      admin: buildAdmin(nextSession, cached.profile, jwtRole),
+    }
+    enrichProfileInBackground(nextSession)
+    try {
+      const { prefetchAdminCore } = await import('../pages/Admin/adminPrefetch')
+      prefetchAdminCore()
+    } catch {
+      // optional
+    }
+    return cached
+  }
+
+  // Slow path: admin only via profiles.account_type
+  const profile = await fetchProfile(nextSession.user.id)
+  const role = roleFromSession(nextSession, profile)
+  const admin = isAdminRole(role) ? buildAdmin(nextSession, profile, role) : null
   cached = { session: nextSession, profile, admin }
+  if (admin) {
+    try {
+      const { prefetchAdminCore } = await import('../pages/Admin/adminPrefetch')
+      prefetchAdminCore()
+    } catch {
+      // optional
+    }
+  }
   return cached
 }
 
@@ -82,7 +134,6 @@ function ensure() {
       if (!authListenerBound) {
         authListenerBound = true
         supabase.auth.onAuthStateChange((_event, session) => {
-          // Use session from the event — do NOT call getSession() here.
           applySession(session).then(() => emit())
         })
       }
@@ -95,7 +146,6 @@ function ensure() {
 ensure()
 
 export const AdminAuth = {
-  /** Kept for UI hints — create this user in Supabase then elevate via SQL. */
   DEMO: {
     email: 'admin@abukharma.de',
     password: 'Admin123!',
@@ -128,7 +178,6 @@ export const AdminAuth = {
       password: String(password || ''),
     })
     if (error) return { ok: false, reason: 'credentials' }
-    // onAuthStateChange will also fire; apply immediately for snappy UI
     await applySession(data.session)
     if (!cached.admin) {
       await supabase.auth.signOut()
@@ -157,8 +206,6 @@ export const AdminAuth = {
   },
 
   async refresh() {
-    // Wait for the single in-flight init — do not call getSession again
-    // (onAuthStateChange INITIAL_SESSION already refreshes the cache).
     await ensure()
     emit()
     return cached.admin

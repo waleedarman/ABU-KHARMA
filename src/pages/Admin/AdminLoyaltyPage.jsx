@@ -39,18 +39,14 @@ function AdminLoyaltyPage() {
   const [filter, setFilter] = useState('')
   const [selected, setSelected] = useState(null)
 
-  useAdminPageLoad(
-    async () => {
-      const next = await AdminService.getLoyaltyAdmin()
-      setData(next)
-      if (selected) {
-        const refreshed = next.customers.find((c) => c.email === selected.email)
-        setSelected(refreshed || null)
-      }
-    },
-    [],
-    { onFailsafe: () => setData((prev) => prev || { config: {}, customers: [], milestone: 8 }) },
-  )
+  useAdminPageLoad(async () => {
+    const next = await AdminService.getLoyaltyAdmin()
+    setData(next)
+    if (selected) {
+      const refreshed = next.customers.find((c) => c.email === selected.email)
+      setSelected(refreshed || null)
+    }
+  })
 
   const milestone = Number(data?.config?.freeBottleMilestone || 8)
   const discountAt = Number(data?.config?.discountMilestone || 5)
