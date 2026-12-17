@@ -140,11 +140,12 @@ function AdminB2BRequestModal({
   setReason,
   pickupDate,
   setPickupDate,
-  readyDate,
-  setReadyDate,
-  supplierId,
-  setSupplierId,
-  suppliers,
+  trackingNumber,
+  setTrackingNumber,
+  deliveryProof,
+  setDeliveryProof,
+  issueResolution,
+  setIssueResolution,
   review,
   offerForm,
   setOfferForm,
@@ -156,14 +157,17 @@ function AdminB2BRequestModal({
   onReject,
   onDraft,
   onSendOffer,
-  onApprove,
   onPdf,
   onPayment,
   onConfirm,
   onAllocate,
+  onCompleteProduction,
   onPack,
   onReady,
   onAssign,
+  onShipmentUpdate,
+  onResolveIssue,
+  onCancelOrder,
   onInvoice,
 }) {
   const { t } = useAdminI18n()
@@ -196,6 +200,18 @@ function AdminB2BRequestModal({
     return () => window.removeEventListener('keydown', onKey)
   }, [order, onClose, dialog, previewOpen])
 
+  useEffect(() => {
+    const offerEditable = ['preparing_commercial_offer', 'revision_requested'].includes(order?.status)
+      || (order?.status === 'offer_sent' && reviseOffer)
+    if (offerEditable) setCompanyOpen(false)
+  }, [order?.status, reviseOffer])
+
+  useEffect(() => {
+    if (!order) return
+    setReviseOffer(false)
+    setPreviewOpen(false)
+  }, [order?.status, order?.currentOfferVersion])
+
   if (!order) return null
 
   const current = commercialStageIndex(order.status)
@@ -224,27 +240,15 @@ function AdminB2BRequestModal({
     if (order.status === 'preparing_commercial_offer' || order.status === 'revision_requested') return t.adminB2bNextAdminOffer
     if (order.status === 'offer_sent') return t.adminB2bNextCompanyOffer
     if (order.status === 'awaiting_confirmation' || order.status === 'offer_accepted') {
-      if (!order.agreement?.approvals?.admin?.at) return t.adminB2bNextAdminApproval
       if (!order.agreement?.approvals?.business?.at) return t.adminB2bNextCompanyApproval
       return t.adminB2bNextConfirm
     }
     if (order.status === 'ready_for_pickup' && !order.shipment?.assignedAt) return t.adminB2bNextAssign
-    if (order.status === 'awaiting_supplier_confirmation') return t.adminB2bNextSupplier
-    if (order.status === 'awaiting_logistics_change_approval') return t.adminB2bNextCustomerChange
     if (['confirmed', 'in_production', 'packaging'].includes(order.status)) return t.adminB2bNextPrep
     if (['collected', 'in_transit', 'customs_clearance', 'out_for_delivery', 'ready_for_pickup'].includes(order.status)) return t.adminB2bNextShip
     if (order.status === 'delivered') return t.adminB2bNextReceipt
     return adminCommercialStatusLabel(order.status)
   })()
-
-  useEffect(() => {
-    if (offerEditable) setCompanyOpen(false)
-  }, [offerEditable])
-
-  useEffect(() => {
-    setReviseOffer(false)
-    setPreviewOpen(false)
-  }, [order.status, order.currentOfferVersion])
 
   function startRevision() {
     const offer = currentOffer
@@ -298,6 +302,10 @@ function AdminB2BRequestModal({
     const cents = euroInputToCents(packDraft)
     setPackDraft(centsToEuroInput(cents))
     setOfferForm({ ...offerForm, packagingCents: cents })
+  }
+
+  function updateShipping(value) {
+    setOfferForm({ ...offerForm, shippingCents: euroInputToCents(value) })
   }
 
   return createPortal(
@@ -370,6 +378,7 @@ function AdminB2BRequestModal({
                     <p>{t.adminB2bPackDays}: {inventory?.estimatedPackagingDays ?? '—'} {t.adminB2bDays}</p>
                   </div>
                   {order.notes ? <p className="ak-b2b-modal__note">{t.adminB2bNotes}: {order.notes}</p> : null}
+                  {order.migrationNeedsQuantityConfirmation ? <p className="ak-b2b-modal__warn">{t.adminB2bLegacyQuantityConfirmation}</p> : null}
                   {order.clarification ? (
                     <p className="ak-b2b-modal__note">{order.clarification.question}{order.clarification.reply ? ` · ${order.clarification.reply}` : ''}</p>
                   ) : null}
@@ -554,6 +563,19 @@ function AdminB2BRequestModal({
                         </div>
                         <div className="ak-b2b-modal__offer-grid">
                           <label>
+                            {t.adminB2bShippingCost}
+                            <span className="ak-b2b-modal__money">
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                dir="ltr"
+                                value={centsToEuroInput(offerForm.shippingCents)}
+                                onChange={(event) => updateShipping(event.target.value)}
+                              />
+                              <span>€</span>
+                            </span>
+                          </label>
+                          <label>
                             {t.adminB2bSpecialDiscount}
                             <input type="number" min="0" max="40" value={offerForm.commercialDiscountPercent} onChange={(event) => setOfferForm({ ...offerForm, commercialDiscountPercent: event.target.value })} />
                           </label>
@@ -598,6 +620,14 @@ function AdminB2BRequestModal({
                             </select>
                           </label>
                         </div>
+                        <label className="ak-b2b-modal__carrier-confirm">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(offerForm.shippingConfirmed)}
+                            onChange={(event) => setOfferForm({ ...offerForm, shippingConfirmed: event.target.checked })}
+                          />
+                          <span>{t.adminB2bShippingConfirmed}</span>
+                        </label>
                         <label>
                           {t.adminB2bTerms}
                           <textarea value={offerForm.terms} onChange={(event) => setOfferForm({ ...offerForm, terms: event.target.value })} placeholder={t.adminB2bTerms} rows={2} />
@@ -697,10 +727,10 @@ function AdminB2BRequestModal({
                       <strong>{order.agreement.approvals?.business?.at ? t.adminB2bApprovalConfirmed : t.adminB2bApprovalPending}</strong>
                       <span dir="ltr">{order.agreement.approvals?.business?.at ? stamp(order.agreement.approvals.business.at) : t.adminB2bApprovalWaiting}</span>
                     </div>
-                    <div className={order.agreement.approvals?.admin?.at ? 'is-confirmed' : undefined}>
+                    <div className={order.confirmedByAdmin ? 'is-confirmed' : undefined}>
                       <p>{t.adminB2bAdminApproval}</p>
-                      <strong>{order.agreement.approvals?.admin?.at ? t.adminB2bApprovalConfirmed : t.adminB2bApprovalPending}</strong>
-                      <span dir="ltr">{order.agreement.approvals?.admin?.at ? stamp(order.agreement.approvals.admin.at) : t.adminB2bApprovalWaiting}</span>
+                      <strong>{order.confirmedByAdmin ? t.adminB2bApprovalConfirmed : t.adminB2bApprovalWaiting}</strong>
+                      <span dir="ltr">{order.agreement.approvals?.admin?.at ? stamp(order.agreement.approvals.admin.at) : t.adminB2bConfirmProceed}</span>
                     </div>
                   </div>
                   <p className="ak-b2b-modal__note">{t.adminB2bDemoNote}</p>
@@ -719,9 +749,6 @@ function AdminB2BRequestModal({
 
                   <div className="ak-b2b-agree__actions">
                     <button type="button" className="ak-b2b-modal__btn ak-b2b-modal__btn--ghost" onClick={onPdf}>{t.adminB2bPdf}</button>
-                    {order.status === 'awaiting_confirmation' && !order.agreement.approvals?.admin?.at ? (
-                      <button type="button" className="ak-b2b-modal__btn ak-b2b-modal__btn--ghost" onClick={onApprove}>{t.adminB2bApprove}</button>
-                    ) : null}
                     {order.status === 'awaiting_confirmation' ? (
                       <button
                         type="button"
@@ -729,7 +756,6 @@ function AdminB2BRequestModal({
                         onClick={onConfirm}
                         disabled={
                           !order.agreement.approvals?.business?.at
-                          || !order.agreement.approvals?.admin?.at
                           || (order.agreement.paymentTerms === 'prepaid-demo' && order.paymentStatus !== 'simulated_paid')
                           || deliveryDatesInvalid({
                             deliveryFrom: order.agreement.deliveryFrom || order.agreement.deliveryDate,
@@ -741,7 +767,7 @@ function AdminB2BRequestModal({
                       </button>
                     ) : null}
                   </div>
-                  {order.status === 'awaiting_confirmation' && (!order.agreement.approvals?.business?.at || !order.agreement.approvals?.admin?.at) ? (
+                  {order.status === 'awaiting_confirmation' && !order.agreement.approvals?.business?.at ? (
                     <p className="ak-b2b-modal__note">{t.adminB2bAwaitingBoth}</p>
                   ) : null}
                 </section>
@@ -755,48 +781,76 @@ function AdminB2BRequestModal({
                   ) : order.status === 'confirmed' ? (
                     <button type="button" className="ak-b2b-modal__btn" onClick={onAllocate}>{t.adminB2bAllocate}</button>
                   ) : null}
-                  {['in_production', 'packaging'].includes(order.status) ? (
-                    productionNeeded && order.status === 'in_production' ? (
-                      <button type="button" className="ak-b2b-modal__btn" onClick={onPack}>{t.adminB2bPack}</button>
-                    ) : (
-                      <button type="button" className="ak-b2b-modal__btn" onClick={onReady}>{t.adminB2bReady}</button>
-                    )
+                  {order.status === 'in_production' && productionNeeded ? (
+                    <div>
+                      <p className="ak-b2b-modal__note">{t.adminB2bProductionNeeded}: {inventory?.shortageUnits || 0}</p>
+                      <button type="button" className="ak-b2b-modal__btn" onClick={onCompleteProduction}>{t.adminB2bCompleteProduction}</button>
+                    </div>
+                  ) : order.status === 'in_production' && order.inventoryAllocation?.allocatedAt ? (
+                    <button type="button" className="ak-b2b-modal__btn" onClick={onPack}>{t.adminB2bPack}</button>
                   ) : null}
-                  {order.status === 'ready_for_pickup' && order.inventoryAllocation?.allocatedAt && !order.shipment?.assignedAt ? (
+                  {order.status === 'packaging' ? (
+                    <button type="button" className="ak-b2b-modal__btn" onClick={onReady}>{t.adminB2bReady}</button>
+                  ) : null}
+                  {order.status === 'ready_for_pickup' && !order.shipment?.assignedAt ? (
                     <div className="ak-b2b-modal__accept">
-                      <label>
-                        <span>{t.adminB2bSupplier}</span>
-                        <select value={supplierId} onChange={(event) => setSupplierId(event.target.value)}>
-                          {(suppliers || []).map((supplier) => (
-                            <option key={supplier.id} value={supplier.id}>{supplier.name}</option>
-                          ))}
-                        </select>
-                      </label>
-                      <label>
-                        <span>{t.adminB2bReadyDate}</span>
-                        <input type="date" value={readyDate} onChange={(event) => setReadyDate(event.target.value)} />
-                      </label>
+                      <p>{t.adminB2bExternalCarrier}</p>
                       <label>
                         <span>{t.adminB2bPickup}</span>
                         <input type="date" value={pickupDate} onChange={(event) => setPickupDate(event.target.value)} />
                       </label>
-                      <button type="button" className="ak-b2b-modal__btn" onClick={onAssign}>{t.adminB2bAssign}</button>
+                      <button type="button" className="ak-b2b-modal__btn" onClick={onAssign}>{t.adminB2bCreateShipment}</button>
                     </div>
                   ) : null}
-                  {order.status === 'awaiting_supplier_confirmation' ? <p>{t.adminB2bWaitingSupplier}</p> : null}
-                  {order.status === 'awaiting_logistics_change_approval' ? <p>{t.adminB2bWaitingSupplier}</p> : null}
                   {order.shipment?.assignedAt ? (
-                    <p>{order.shipment.cartons} · {order.shipment.weightKg} kg · {order.shipment.origin} → {order.shipment.destination}</p>
+                    <div className="ak-b2b-modal__ship-update">
+                      <p>{order.shipment.cartons} ? {order.shipment.weightKg} kg ? {order.shipment.origin} ? {order.shipment.destination}</p>
+                      <p>{t.adminB2bExternalCarrier}: {t.adminB2bWhatsApp}</p>
+                      <button type="button" className="ak-b2b-modal__btn ak-b2b-modal__btn--ghost" onClick={() => navigator.clipboard?.writeText([
+                        order.reference,
+                        order.shipment.destination,
+                        (order.items || []).map((item) => item.productId + ' ' + item.sizeId + ' ? ' + item.units).join('\n'),
+                        t.adminB2bTracking + ': ' + (trackingNumber || order.shipment.trackingNumber || '?'),
+                      ].join('\n'))}>{t.adminB2bCopyWhatsApp}</button>
+                    </div>
                   ) : null}
+
                 </section>
               ) : null}
 
-              {current === 4 ? (
+              {current >= 3 && order.shipment?.assignedAt ? (
                 <section className="ak-b2b-modal__block">
                   <h3>{t.adminB2bShipment}</h3>
-                  <p>{t.adminB2bTracking}: {order.shipment?.trackingNumber || '—'}</p>
+                  <p>{t.adminB2bTracking}: {order.shipment?.trackingNumber || '?'}</p>
                   <p>{adminCommercialStatusLabel(order.status)}</p>
                   {order.shipment?.pickupDate ? <p>{t.adminB2bPickup}: {order.shipment.pickupDate}</p> : null}
+                  {order.shipment?.assignedAt && order.status !== 'delivered' ? (
+                    <div className="ak-b2b-modal__ship-update">
+                      <label>
+                        <span>{t.adminB2bTracking}</span>
+                        <input type="text" dir="ltr" value={trackingNumber} onChange={(event) => setTrackingNumber(event.target.value)} />
+                      </label>
+                      {order.status === 'out_for_delivery' ? (
+                        <label>
+                          <span>{t.adminB2bDeliveryProof}</span>
+                          <textarea value={deliveryProof} onChange={(event) => setDeliveryProof(event.target.value)} rows={2} />
+                        </label>
+                      ) : null}
+                      <button type="button" className="ak-b2b-modal__btn" onClick={() => onShipmentUpdate(({ ready_for_pickup: 'collected', collected: 'export_preparation', export_preparation: 'in_transit', in_transit: 'customs_clearance', customs_clearance: 'arrived_in_germany', arrived_in_germany: 'out_for_delivery', out_for_delivery: 'delivered' })[order.status])}>
+                        {t.adminB2bUpdateShipment}: {adminCommercialStatusLabel(({ ready_for_pickup: 'collected', collected: 'export_preparation', export_preparation: 'in_transit', in_transit: 'customs_clearance', customs_clearance: 'arrived_in_germany', arrived_in_germany: 'out_for_delivery', out_for_delivery: 'delivered' })[order.status])}
+                      </button>
+                    </div>
+                  ) : null}
+                  {order.receipt?.status === 'issue_reported' ? (
+                    <div className="ak-b2b-modal__ship-update">
+                      <p>{order.receipt.issue}</p>
+                      <label>
+                        <span>{t.adminB2bResolution}</span>
+                        <textarea value={issueResolution} onChange={(event) => setIssueResolution(event.target.value)} rows={2} />
+                      </label>
+                      <button type="button" className="ak-b2b-modal__btn" onClick={onResolveIssue}>{t.adminB2bResolveIssue}</button>
+                    </div>
+                  ) : null}
                 </section>
               ) : null}
 
@@ -806,6 +860,10 @@ function AdminB2BRequestModal({
                 <button type="button" className="ak-b2b-modal__btn ak-b2b-modal__btn--ghost" onClick={onInvoice}>{t.adminB2bInvoice}</button>
               ) : null}
               {order.rejectionReason ? <p className="ak-b2b-modal__note">{t.adminB2bRejectReason}: {order.rejectionReason}</p> : null}
+
+              {!closed && !['collected', 'export_preparation', 'in_transit', 'customs_clearance', 'arrived_in_germany', 'out_for_delivery', 'delivered', 'completed'].includes(order.status) ? (
+                <button type="button" className="ak-b2b-modal__btn ak-b2b-modal__btn--reject" onClick={onCancelOrder}>{t.adminB2bCancelOrder}</button>
+              ) : null}
 
               <details className="ak-b2b-modal__fold">
                 <summary>{t.adminB2bHistory}</summary>

@@ -194,8 +194,8 @@ function AiChatPage() {
   }, [state])
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-  }, [messages.length, typing, state.activeId])
+    endRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' })
+  }, [messages.length, state.activeId])
 
   useEffect(() => {
     const prompt = searchParams.get('prompt')?.trim()

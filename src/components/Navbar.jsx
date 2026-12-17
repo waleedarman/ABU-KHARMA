@@ -124,15 +124,26 @@ function Navbar() {
         <nav className="ak-navbar__nav" aria-label={t.navMainAria}>
           {links.map((item) => {
             const isShopLink = item.id === 'produkte'
-            const to = isShopLink ? '/shop' : '/unsere-geschichte#' + item.id
+            const isBusinessLink = item.id === 'unternehmen'
+            const to = isShopLink
+              ? '/shop'
+              : isBusinessLink
+                ? (b2b ? '/unternehmen' : '/anmelden')
+                : '/unsere-geschichte#' + item.id
+            const state = isBusinessLink && !b2b
+              ? { accountHint: 'b2b', next: '/unternehmen' }
+              : undefined
             const isActive = isShopLink
               ? pathname === '/shop' || pathname.startsWith('/shop/')
+              : isBusinessLink
+                ? pathname.startsWith('/unternehmen') || (onHome && hash === '#unternehmen')
               : onHome && (hash === '#' + item.id || (!hash && item.id === 'geschichte'))
 
             return (
               <Link
                 key={item.id}
                 to={to}
+                state={state}
                 aria-label={item.accessibleLabel}
                 title={item.accessibleLabel}
                 className={'ak-navbar__link' + (isActive ? ' ak-navbar__link--active' : '')}

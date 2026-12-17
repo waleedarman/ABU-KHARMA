@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { AdminService, CommercialOrderService, COMMERCIAL_STATUS, LOGISTICS_SUPPLIER } from '../../services'
+import { AdminService, CommercialOrderService, COMMERCIAL_STATUS } from '../../services'
 import { adminCommercialStatusLabel, adminProductLabel, adminSizeLabel } from './adminLabels'
 import { DataTable, NoticeModal, PageHeader, Status, Tabs } from './AdminUi'
 import { useAdminI18n } from './useAdminI18n'
@@ -11,8 +11,12 @@ const TABS = [
   { id: '', key: 'adminB2bTabAll' },
   { id: COMMERCIAL_STATUS.PENDING_REVIEW, key: 'adminB2bTabReview' },
   { id: COMMERCIAL_STATUS.PREPARING_OFFER, key: 'adminB2bTabLogistics' },
+  { id: COMMERCIAL_STATUS.REVISION_REQUESTED, key: 'adminB2bTabOffers' },
   { id: COMMERCIAL_STATUS.OFFER_SENT, key: 'adminB2bTabOffers' },
+  { id: COMMERCIAL_STATUS.AWAITING_CONFIRMATION, key: 'adminB2bTabConfirmed' },
   { id: COMMERCIAL_STATUS.CONFIRMED, key: 'adminB2bTabConfirmed' },
+  { id: COMMERCIAL_STATUS.IN_PRODUCTION, key: 'adminB2bTabConfirmed' },
+  { id: COMMERCIAL_STATUS.READY_FOR_PICKUP, key: 'adminB2bTabTransit' },
   { id: COMMERCIAL_STATUS.IN_TRANSIT, key: 'adminB2bTabTransit' },
   { id: COMMERCIAL_STATUS.COMPLETED, key: 'adminB2bTabDone' },
 ]
@@ -34,7 +38,7 @@ function offerLines(order) {
     cartonCapacity: item.cartonCapacity,
     fullCartons: item.fullCartons,
     remainingUnits: item.remainingUnits,
-    unitCents: item.estimate?.unitCents || 0,
+    unitCents: 0,
   }))
 }
 
@@ -46,13 +50,13 @@ function AdminB2BOrdersPage() {
   const [selected, setSelected] = useState(null)
   const [inventory, setInventory] = useState(null)
   const [review, setReview] = useState(null)
-  const [suppliers] = useState(() => CommercialOrderService.listLogisticsSuppliers())
   const [notice, setNotice] = useState(null)
   const [clarify, setClarify] = useState('')
   const [reason, setReason] = useState('')
   const [pickupDate, setPickupDate] = useState('')
-  const [readyDate, setReadyDate] = useState('')
-  const [supplierId, setSupplierId] = useState(LOGISTICS_SUPPLIER.id)
+  const [trackingNumber, setTrackingNumber] = useState('')
+  const [deliveryProof, setDeliveryProof] = useState('')
+  const [issueResolution, setIssueResolution] = useState('')
   const [offerForm, setOfferForm] = useState({
     packagingCents: 0,
     taxCents: 0,
@@ -64,6 +68,7 @@ function AdminB2BOrdersPage() {
     deliveryTo: '',
     deliveryDate: '',
     validUntil: '',
+    shippingConfirmed: false,
     terms: '',
   })
   const [lines, setLines] = useState([])
@@ -98,14 +103,20 @@ function AdminB2BOrdersPage() {
     setClarify('')
     setReason('')
     setPickupDate('')
-    setReadyDate('')
-    setSupplierId(order.logisticsSupplierId || LOGISTICS_SUPPLIER.id)
-    setLines(offerLines(order))
-    const preview = CommercialOrderService.previewOffer(order, { lines: offerLines(order) })
+    setTrackingNumber(order.shipment?.trackingNumber || '')
+    setDeliveryProof('')
+    setIssueResolution('')
+    const currentOffer = (order.offers || []).find((offer) => offer.version === order.currentOfferVersion)
+    const nextLines = (currentOffer?.lines || offerLines(order)).map((line) => ({
+      ...line,
+      unitCents: currentOffer?.lines ? line.unitCents : 0,
+    }))
+    setLines(nextLines)
     setOfferForm((current) => ({
       ...current,
       packagingCents: current.packagingCents || 0,
-      shippingCents: preview.shippingCents,
+      shippingCents: currentOffer?.shippingCents ?? 0,
+      shippingConfirmed: currentOffer?.shippingConfirmed === true,
       deliveryFrom: order.agreement?.deliveryFrom || current.deliveryFrom,
       deliveryTo: order.agreement?.deliveryTo || current.deliveryTo,
     }))
@@ -124,13 +135,18 @@ function AdminB2BOrdersPage() {
         'delivery-past': t.adminB2bDeliveryPast,
         'delivery-range': t.adminB2bDeliveryRangeError,
         'offer-fields': t.adminB2bOfferFields,
-        'approvals-required': t.adminB2bAwaitingBoth,
+        'business-acceptance-required': t.adminB2bAwaitingBoth,
         'payment-required': t.adminB2bPrepaidRequired,
         inventory: t.adminB2bReserveFailed,
         'invalid-status': t.adminB2bInvalidStatus,
         'inventory-not-allocated': t.adminB2bInventoryMissing,
-        'pickup-date': t.adminB2bPickupRequired,
-        supplier: t.adminB2bSupplierMissing,
+        'offer-expired': t.adminB2bOfferExpired,
+        'shipping-unconfirmed': t.adminB2bShippingUnconfirmed,
+        'proof-required': t.adminB2bProofRequired,
+        'resolution-required': t.adminB2bResolutionRequired,
+        'inventory-incomplete': t.adminB2bInventoryMissing,
+        'delivery-issue-required': t.adminB2bActionFailed,
+        'shipment-required': t.adminB2bActionFailed,
         'review-incomplete': t.adminB2bReviewIncompleteAction,
         'agreement-required': t.adminB2bActionFailed,
       }[result?.reason]
@@ -176,17 +192,18 @@ function AdminB2BOrdersPage() {
         order={selected}
         inventory={inventory}
         review={review}
-        suppliers={suppliers}
         clarify={clarify}
         setClarify={setClarify}
         reason={reason}
         setReason={setReason}
         pickupDate={pickupDate}
         setPickupDate={setPickupDate}
-        readyDate={readyDate}
-        setReadyDate={setReadyDate}
-        supplierId={supplierId}
-        setSupplierId={setSupplierId}
+        trackingNumber={trackingNumber}
+        setTrackingNumber={setTrackingNumber}
+        deliveryProof={deliveryProof}
+        setDeliveryProof={setDeliveryProof}
+        issueResolution={issueResolution}
+        setIssueResolution={setIssueResolution}
         offerForm={offerForm}
         setOfferForm={setOfferForm}
         lines={lines}
@@ -205,7 +222,7 @@ function AdminB2BOrdersPage() {
         onReject={() => run(CommercialOrderService.adminRejectOrder(selected.id, { reason }))}
         onDraft={() => run(CommercialOrderService.adminSaveOffer(selected.id, { ...offerForm, lines }, { send: false }))}
         onSendOffer={() => {
-          if (!offerForm.paymentTerms || !offerForm.deliveryFrom || !offerForm.deliveryTo || !offerForm.validUntil) {
+          if (!offerForm.paymentTerms || !offerForm.deliveryFrom || !offerForm.deliveryTo || !offerForm.validUntil || !offerForm.shippingConfirmed) {
             setNotice({ title: t.adminNoticeError, text: t.adminB2bOfferFields, error: true })
             return
           }
@@ -222,20 +239,17 @@ function AdminB2BOrdersPage() {
           }
           run(CommercialOrderService.adminSaveOffer(selected.id, { ...offerForm, lines }, { send: true }))
         }}
-        onApprove={() => run(CommercialOrderService.approveAgreement(selected.id, 'admin'))}
         onPdf={() => downloadAgreementPdf(selected, selected.agreement)}
         onPayment={() => run(CommercialOrderService.adminRecordPayment(selected.id, { ...pay, terms: selected.agreement?.paymentTerms, status: 'simulated_paid' }))}
         onConfirm={() => run(CommercialOrderService.adminConfirmAgreement(selected.id))}
         onAllocate={() => run(CommercialOrderService.adminAllocateInventory(selected.id))}
-        onPack={() => run(CommercialOrderService.adminUpdateProduction(selected.id, { status: 'packaging', note: 'بدء التعبئة' }))}
+        onCompleteProduction={() => run(CommercialOrderService.adminCompleteProduction(selected.id))}
+        onPack={() => run(CommercialOrderService.adminUpdateProduction(selected.id, { status: 'packaging', note: 'Packaging started' }))}
         onReady={() => run(CommercialOrderService.adminMarkReady(selected.id))}
-        onAssign={() => {
-          if (!supplierId || !readyDate || !pickupDate) {
-            setNotice({ title: t.adminNoticeError, text: t.adminB2bQuoteFields, error: true })
-            return
-          }
-          run(CommercialOrderService.adminAssignShipment(selected.id, { supplierId, readyDate, pickupDate }))
-        }}
+        onAssign={() => run(CommercialOrderService.adminAssignShipment(selected.id, { pickupDate }))}
+        onShipmentUpdate={(nextStatus) => run(CommercialOrderService.adminUpdateShipment(selected.id, nextStatus, { trackingNumber, proof: deliveryProof, pickupDate }))}
+        onResolveIssue={() => run(CommercialOrderService.adminResolveDeliveryIssue(selected.id, issueResolution))}
+        onCancelOrder={() => run(CommercialOrderService.adminCancelOrder(selected.id, reason))}
         onInvoice={() => run(CommercialOrderService.adminIssueInvoice(selected.id))}
       />
       <NoticeModal

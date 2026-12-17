@@ -118,6 +118,8 @@ async function handleChat(req, res, env) {
   const mode = payload.mode === 'admin' ? 'admin' : 'kitchen'
   const context = typeof payload.context === 'string' ? payload.context : ''
   const model = env.GROQ_MODEL?.trim() || 'openai/gpt-oss-120b'
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), 30000)
 
   const sanitized = messages
     .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
@@ -136,10 +138,11 @@ async function handleChat(req, res, env) {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
       },
+      signal: controller.signal,
       body: JSON.stringify({
         model,
         temperature: mode === 'admin' ? 0.4 : 0.7,
-        max_tokens: mode === 'admin' ? 700 : 900,
+        max_tokens: mode === 'admin' ? 500 : 600,
         messages: [{ role: 'system', content: buildSystemPrompt(lang, mode, context) }, ...sanitized],
       }),
     })
@@ -159,7 +162,12 @@ async function handleChat(req, res, env) {
 
     sendJson(res, 200, { text, model: data.model || model })
   } catch (error) {
-    sendJson(res, 502, { error: error?.message || 'Failed to reach Groq' })
+    const timedOut = controller.signal.aborted
+    sendJson(res, timedOut ? 504 : 502, {
+      error: timedOut ? 'Groq response timed out after 30 seconds.' : error?.message || 'Failed to reach Groq',
+    })
+  } finally {
+    clearTimeout(timeoutId)
   }
 }
 

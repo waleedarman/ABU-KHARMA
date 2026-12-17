@@ -14,25 +14,23 @@ const images = {
   'gift-set': '/images/collection-redesign/qizha-gift-set.webp',
 }
 
-const PRODUCTION = ['confirmed', 'in_production', 'packaging', 'ready_for_pickup', 'awaiting_supplier_confirmation', 'awaiting_logistics_change_approval']
-const TRANSIT = ['collected', 'in_transit', 'customs_clearance', 'out_for_delivery']
+const PRODUCTION = ['confirmed', 'in_production', 'packaging', 'ready_for_pickup']
+const TRANSIT = ['collected', 'export_preparation', 'in_transit', 'customs_clearance', 'arrived_in_germany', 'out_for_delivery']
 
 function currentOffer(order) {
-  return (order.offers || []).find((item) => item.version === order.currentOfferVersion && item.status !== 'draft') || null
+  return (order.offers || []).find((item) => item.version === order.currentOfferVersion && ['sent', 'accepted'].includes(item.status)) || null
 }
 
 function shipActionLabel(action, t) {
   const labels = {
-    accept: t.b2bShipAccept,
-    pickup_date: t.b2bShipPickup,
-    collect: t.b2bShipCollect,
-    export: t.b2bShipExport,
-    transit: t.b2bShipTransit,
-    customs: t.b2bShipCustoms,
-    arrived: t.b2bShipArrived,
+    ready_for_pickup: t.b2bShipReady,
+    collected: t.b2bShipCollect,
+    export_preparation: t.b2bShipExport,
+    in_transit: t.b2bShipTransit,
+    customs_clearance: t.b2bShipCustoms,
+    arrived_in_germany: t.b2bShipArrived,
     out_for_delivery: t.b2bShipOut,
-    deliver: t.b2bShipDeliver,
-    tracking: t.b2bTrackingNo,
+    delivered: t.b2bShipDeliver,
   }
   return labels[action] || action
 }
@@ -60,6 +58,10 @@ function CommercialOrderDetailPage() {
   const [message, setMessage] = useState('')
   const [offerAction, setOfferAction] = useState('')
   const [issueOpen, setIssueOpen] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
+  const [cancelConfirm, setCancelConfirm] = useState(false)
+  const [editItems, setEditItems] = useState([])
+  const [editAddress, setEditAddress] = useState({})
 
   useEffect(() => {
     if (!AuthService.isB2BLoggedIn()) return undefined
@@ -72,6 +74,8 @@ function CommercialOrderDetailPage() {
         return
       }
       setOrder(found)
+      setEditItems((found?.items || []).map((item) => ({ ...item })))
+      setEditAddress({ ...(found?.deliveryAddress || found?.shippingAddress || {}) })
     }
     load()
     return CommercialOrderService.subscribe(() => load())
@@ -106,6 +110,8 @@ function CommercialOrderDetailPage() {
   const stageIndex = commercialStageIndex(order.status)
   const showProduction = PRODUCTION.includes(order.status) || TRANSIT.includes(order.status) || ['delivered', 'completed'].includes(order.status)
   const showShipment = Boolean(order.shipment?.assignedAt)
+  const canEditRequest = !order.agreement && ['pending_review', 'awaiting_clarification', 'preparing_commercial_offer', 'offer_sent', 'revision_requested'].includes(order.status)
+  const canCancelRequest = ['pending_review', 'awaiting_clarification', 'preparing_commercial_offer', 'offer_sent', 'revision_requested', 'awaiting_confirmation', 'confirmed', 'in_production', 'packaging', 'ready_for_pickup'].includes(order.status)
 
   function productName(item) {
     const product = products.find((entry) => entry.id === item.productId)
@@ -128,8 +134,13 @@ function CommercialOrderDetailPage() {
       'delivery-past': t.b2bDeliveryPast,
       'delivery-range': t.b2bDeliveryRangeInvalid,
       'offer-fields': t.b2bDeliveryMissing,
+      'offer-expired': t.b2bOfferExpired,
       message: t.b2bMessageRequired,
       'invalid-status': t.b2bInvalidStatus,
+      address: t.b2bErrAddress,
+      postal: t.b2bErrAddress,
+      moq: t.b2bErrMoq,
+      'delivery-issue-open': t.b2bIssueWaiting,
     }[result?.reason]
     return mapped || t.b2bErrSubmit
   }
@@ -144,8 +155,6 @@ function CommercialOrderDetailPage() {
       if (!order.agreement?.approvals?.admin?.at) return t.b2bNextAdminApproval
       return t.b2bNextAdminConfirm
     }
-    if (order.status === 'awaiting_logistics_change_approval') return t.b2bNextCompanyChange
-    if (order.status === 'awaiting_supplier_confirmation') return t.b2bNextSupplier
     if (['confirmed', 'in_production', 'packaging', 'ready_for_pickup'].includes(order.status)) return t.b2bNextPrep
     if (TRANSIT.includes(order.status)) return t.b2bNextShip
     if (order.status === 'delivered') return t.b2bNextReceipt
@@ -172,6 +181,20 @@ function CommercialOrderDetailPage() {
     if (result.ok) navigate('/unternehmen/anfrage', { state: { reorder: result.draft } })
   }
 
+  async function saveRequestChanges() {
+    const result = await CommercialOrderService.customerUpdateRequest(order.id, {
+      items: editItems,
+      deliveryAddress: editAddress,
+    })
+    setMessage(result.ok ? t.b2bActionSaved : actionError(result))
+    if (result.ok) setEditOpen(false)
+  }
+
+  async function cancelRequest() {
+    const result = await CommercialOrderService.customerCancelOrder(order.id)
+    setMessage(result.ok ? t.b2bActionSaved : actionError(result))
+  }
+
   return (
     <main className="ak-req" dir={isRtl ? 'rtl' : 'ltr'}>
       <nav className="ak-req__crumb" aria-label={t.b2bRequestDetails}>
@@ -192,6 +215,20 @@ function CommercialOrderDetailPage() {
           <span>{t.b2bSubmittedOn} {formatDay(order.createdAt, lang)}</span>
         </div>
       </header>
+
+      {canCancelRequest ? (
+        <div className="ak-req__actions ak-req__actions--row">
+          {cancelConfirm ? (
+            <>
+              <span>{t.b2bCancelConfirm}</span>
+              <button type="button" className="ak-req__btn ak-req__btn--ghost" onClick={cancelRequest}>{t.b2bCancelRequest}</button>
+              <button type="button" className="ak-req__btn ak-req__btn--ghost" onClick={() => setCancelConfirm(false)}>{t.b2bKeepRequest}</button>
+            </>
+          ) : (
+            <button type="button" className="ak-req__btn ak-req__btn--ghost" onClick={() => setCancelConfirm(true)}>{t.b2bCancelRequest}</button>
+          )}
+        </div>
+      ) : null}
 
       <div className="ak-req__layout">
         <div className="ak-req__main">
@@ -234,8 +271,35 @@ function CommercialOrderDetailPage() {
               <div><Package size={18} strokeWidth={1.6} /><span>{t.b2bTotalCartons}</span><strong>{totals.cartons}</strong></div>
               <div><Box size={18} strokeWidth={1.6} /><span>{t.b2bLooseUnitsCol}</span><strong>{totals.loose}</strong></div>
             </div>
+            {order.migrationNeedsQuantityConfirmation ? <p className="ak-req__error">{t.b2bLegacyQuantityConfirmation}</p> : null}
           </section>
           )}
+
+          {canEditRequest ? (
+            <details className="ak-req__fold" open={editOpen} onToggle={(event) => setEditOpen(event.currentTarget.open)}>
+              <summary>{t.b2bEditRequest}</summary>
+              <div className="ak-req__stack">
+                {editItems.map((item, index) => (
+                  <label key={`${item.productId}-${item.sizeId}`}>
+                    {productName(item)} · {sizeLabel(item)}
+                    <input
+                      type="number"
+                      min={products.find((product) => product.id === item.productId)?.rule?.minUnits || 1}
+                      value={item.units}
+                      onChange={(event) => setEditItems((current) => current.map((line, lineIndex) => lineIndex === index
+                        ? { ...line, orderingMethod: 'units', requestedQuantity: Number(event.target.value), units: Number(event.target.value) }
+                        : line))}
+                    />
+                  </label>
+                ))}
+                <label>{t.b2bStreet}<input value={editAddress.street || ''} onChange={(event) => setEditAddress((current) => ({ ...current, street: event.target.value }))} /></label>
+                <label>{t.b2bHouseNumber}<input value={editAddress.houseNumber || ''} onChange={(event) => setEditAddress((current) => ({ ...current, houseNumber: event.target.value }))} /></label>
+                <label>{t.b2bPostalCode}<input inputMode="numeric" value={editAddress.postalCode || ''} onChange={(event) => setEditAddress((current) => ({ ...current, postalCode: event.target.value.replace(/\D/g, '') }))} /></label>
+                <label>{t.b2bCity}<input value={editAddress.city || ''} onChange={(event) => setEditAddress((current) => ({ ...current, city: event.target.value }))} /></label>
+                <button type="button" className="ak-req__btn" onClick={saveRequestChanges}>{t.b2bSaveRequest}</button>
+              </div>
+            </details>
+          ) : null}
 
           {stage === 'offer' && offer || stage === 'contract' ? null : (
           <details className="ak-req__fold">
@@ -314,8 +378,9 @@ function CommercialOrderDetailPage() {
               {offer.terms ? <p>{offer.terms}</p> : null}
               {order.status === 'offer_sent' ? (
                 <div className="ak-req__stack">
+                  {offer.validUntil && offer.validUntil < new Date().toISOString().slice(0, 10) ? <p className="ak-req__error">{t.b2bOfferExpired}</p> : null}
                   <div className="ak-req__actions ak-req__actions--row">
-                    <button type="button" className="ak-req__btn" onClick={() => act('accept')}>{t.b2bAcceptOffer}</button>
+                    <button type="button" className="ak-req__btn" disabled={!offer.validUntil || offer.validUntil < new Date().toISOString().slice(0, 10)} onClick={() => act('accept')}>{t.b2bAcceptOffer}</button>
                     <button type="button" className="ak-req__btn ak-req__btn--ghost" onClick={() => setOfferAction('revise')}>{t.b2bRequestRevision}</button>
                     <button type="button" className="ak-req__btn ak-req__btn--ghost" onClick={() => setOfferAction('reject')}>{t.b2bRejectOffer}</button>
                   </div>
@@ -346,25 +411,6 @@ function CommercialOrderDetailPage() {
             </section>
           ) : null}
 
-          {order.status === 'awaiting_logistics_change_approval' ? (
-            <section className="ak-req__card ak-req__stage">
-              <h2>{t.b2bStagePrep}</h2>
-              <p className="ak-req__lead">{t.b2bLogisticsChangeLead}</p>
-              <p>{t.b2bOfferShip}: {money(order.pendingLogisticsChange?.shippingCostCents, lang)}</p>
-              <p>{t.b2bDeliveryFrom}: {order.pendingLogisticsChange?.deliveryFrom || '—'} · {t.b2bDeliveryTo}: {order.pendingLogisticsChange?.deliveryTo || '—'}</p>
-              <div className="ak-req__actions ak-req__actions--row">
-                <button type="button" className="ak-req__btn" onClick={async () => {
-                  const result = await CommercialOrderService.customerApproveLogisticsChange(order.id, { accept: true })
-                  setMessage(result.ok ? t.b2bActionSaved : t.b2bErrSubmit)
-                }}>{t.b2bApproveLogistics}</button>
-                <button type="button" className="ak-req__btn ak-req__btn--ghost" onClick={async () => {
-                  const result = await CommercialOrderService.customerApproveLogisticsChange(order.id, { accept: false })
-                  setMessage(result.ok ? t.b2bActionSaved : t.b2bErrSubmit)
-                }}>{t.b2bRejectLogistics}</button>
-              </div>
-            </section>
-          ) : null}
-
           {stage === 'contract' && order.agreement ? (
             <section className="ak-req__card ak-req__stage">
               <AgreementPreview
@@ -376,20 +422,13 @@ function CommercialOrderDetailPage() {
                 sizeName={sizeLabel}
                 versions={versions}
                 negotiation={order.negotiation || []}
-                onApprove={order.status === 'awaiting_confirmation' && !order.agreement.approvals?.business?.at
-                  ? async () => {
-                      const result = await CommercialOrderService.approveAgreement(order.id, 'business')
-                      setMessage(result?.ok ? t.b2bActionSaved : actionError(result))
-                    }
-                  : undefined}
               />
             </section>
           ) : null}
 
-          {(stage === 'production' || stage === 'shipping' || stage === 'receipt' || stage === 'completed') && order.status !== 'awaiting_logistics_change_approval' ? (
+          {(stage === 'production' || stage === 'shipping' || stage === 'receipt' || stage === 'completed') ? (
             <section className="ak-req__card ak-req__stage">
               <h2>{stage === 'shipping' || stage === 'receipt' || stage === 'completed' ? t.b2bAgreedOrder : t.b2bStagePrep}</h2>
-              {order.status === 'awaiting_supplier_confirmation' ? <p className="ak-req__lead">{t.b2bWaitingSupplier}</p> : null}
               {order.agreement ? (
                 <dl className="ak-req__facts">
                   <div><dt>{t.b2bAgreement}</dt><dd>{order.reference} · {t.b2bAgreementVersion} {order.agreement.version || 1}</dd></div>
@@ -405,7 +444,7 @@ function CommercialOrderDetailPage() {
             </section>
           ) : null}
 
-          {stage === 'shipping' || ((stage === 'receipt' || stage === 'completed') && showShipment) ? (
+          {stage === 'shipping' || (stage === 'production' && showShipment) || ((stage === 'receipt' || stage === 'completed') && showShipment) ? (
             <section className="ak-req__card ak-req__stage">
               <h2>{t.b2bShipmentTracking}</h2>
               <p>{t.b2bTrackingNo}: {order.shipment?.trackingNumber || '—'}</p>
@@ -421,7 +460,15 @@ function CommercialOrderDetailPage() {
             </section>
           ) : null}
 
-          {stage === 'receipt' ? (
+          {stage === 'receipt' && order.receipt?.status === 'issue_reported' ? (
+            <section className="ak-req__card ak-req__stage">
+              <h2>{t.b2bReportIssue}</h2>
+              <p>{order.receipt.issue}</p>
+              <p className="ak-req__lead">{t.b2bIssueWaiting}</p>
+            </section>
+          ) : null}
+
+          {stage === 'receipt' && order.receipt?.status !== 'issue_reported' ? (
             <section className="ak-req__card ak-req__stage">
               <h2>{t.b2bConfirmReceipt}</h2>
               <p className="ak-req__lead">{t.b2bReceiptLead}</p>

@@ -31,12 +31,10 @@ function Gate({ next, children }) {
 export function BusinessAgreementsPage() {
   const { t, lang, isRtl } = useLanguage()
   const orders = useBusinessOrders().filter((order) => order.agreement)
-  const [message, setMessage] = useState('')
   return (
     <Gate next="/unternehmen/vereinbarungen">
       <main className="ak-ops" dir={isRtl ? 'rtl' : 'ltr'}>
         <header className="ak-ops__head"><div><h1>{t.b2bNavAgreements}</h1><p>{t.b2bDemoSignature}</p><p><Link to="/unternehmen/dokumente">{t.b2bNavDocuments}</Link> · <Link to="/unternehmen/rechnungen">{t.b2bNavInvoices}</Link></p></div></header>
-        {message ? <p className="ak-ops__hint">{message}</p> : null}
         {orders.length ? orders.map((order) => (
           <section key={order.id} className="ak-ops__panel">
             <Link to={`/unternehmen/auftraege/${order.id}`}>{order.reference}</Link>
@@ -47,17 +45,6 @@ export function BusinessAgreementsPage() {
               isRtl={isRtl}
               versions={(order.offers || []).filter((item) => item.status !== 'draft')}
               negotiation={order.negotiation || []}
-              onApprove={order.status === 'awaiting_confirmation' && !order.agreement.approvals?.business?.at
-                ? async () => {
-                    const result = await CommercialOrderService.approveAgreement(order.id, 'business')
-                    const deliveryError = {
-                      'delivery-past': t.b2bDeliveryPast,
-                      'delivery-range': t.b2bDeliveryRangeInvalid,
-                      'offer-fields': t.b2bDeliveryMissing,
-                    }[result?.reason]
-                    setMessage(result?.ok ? t.b2bActionSaved : deliveryError || t.b2bErrSubmit)
-                  }
-                : undefined}
             />
           </section>
         )) : <p className="ak-ops__empty">{t.b2bNoAgreement}</p>}

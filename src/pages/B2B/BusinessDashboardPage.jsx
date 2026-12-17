@@ -21,7 +21,6 @@ import './BusinessDashboard.css'
 const OPEN = new Set([
   'pending_review',
   'awaiting_clarification',
-  'awaiting_logistics_quotation',
   'preparing_commercial_offer',
   'revision_requested',
 ])
@@ -33,8 +32,6 @@ const CONFIRMED = new Set([
   'in_production',
   'packaging',
   'ready_for_pickup',
-  'awaiting_supplier_confirmation',
-  'awaiting_logistics_change_approval',
 ])
 const SHIPPING = new Set(['collected', 'export_preparation', 'in_transit', 'customs_clearance', 'arrived_in_germany', 'out_for_delivery', 'delivered'])
 
@@ -45,8 +42,6 @@ const noticeCopy = {
     'offer-revised': 'Handelsangebot aktualisiert',
     'order-confirmed': 'Auftrag bestätigt',
     'production-completed': 'Produktion abgeschlossen',
-    'logistics-change': 'Änderung der Versandbedingungen',
-    'logistics-confirmed': 'Versand bestätigt',
     'shipment-deliver': 'Lieferung abgeschlossen',
     shipment: 'Sendungsstatus aktualisiert',
     fallback: 'Aktualisierung zu Ihrem Auftrag',
@@ -57,8 +52,6 @@ const noticeCopy = {
     'offer-revised': 'Commercial offer updated',
     'order-confirmed': 'Order confirmed',
     'production-completed': 'Production completed',
-    'logistics-change': 'Shipping terms need review',
-    'logistics-confirmed': 'Shipment confirmed',
     'shipment-deliver': 'Delivery completed',
     shipment: 'Shipment status updated',
     fallback: 'Update to your order',
@@ -69,8 +62,6 @@ const noticeCopy = {
     'offer-revised': 'تم تحديث العرض التجاري',
     'order-confirmed': 'تم تأكيد الطلب',
     'production-completed': 'اكتمل الإنتاج',
-    'logistics-change': 'تحتاج شروط الشحن إلى المراجعة',
-    'logistics-confirmed': 'تم تأكيد الشحنة',
     'shipment-deliver': 'اكتمل التسليم',
     shipment: 'تم تحديث حالة الشحنة',
     fallback: 'تحديث بشأن طلبكم',
@@ -106,7 +97,7 @@ function notificationTitle(note, lang, t) {
 function notificationIcon(type) {
   if (type === 'clarification') return CircleHelp
   if (String(type || '').startsWith('offer-')) return Tag
-  if (type === 'logistics-change' || type === 'logistics-confirmed' || String(type || '').startsWith('shipment-')) return Truck
+  if (String(type || '').startsWith('shipment-')) return Truck
   if (type === 'production-completed' || type === 'order-confirmed') return CheckCircle2
   return ClipboardList
 }

@@ -890,7 +890,7 @@
 .ak-ai-stage__reset:disabled { opacity: .55; cursor: not-allowed; }
 .ak-ai-stage__reset svg { width: 15px; height: 15px; }
 
-.ak-ai-main__scroll { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 18px 16px; }
+.ak-ai-main__scroll { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; scroll-behavior: auto; padding: 18px 16px; }
 .ak-ai-welcome { display: grid; gap: 9px; align-content: center; justify-items: center; width: 100%; min-height: 100%; margin: 0 auto; text-align: center; }
 .ak-ai-welcome__orb { display: grid; width: 56px; height: 56px; place-items: center; margin-bottom: 3px; color: #43563a; background: radial-gradient(circle at 30% 25%, #fff, transparent 45%), linear-gradient(160deg, #e9efe5, #f7f1e3); border: 1px solid #e3e7e0; border-radius: 18px; box-shadow: 0 10px 24px rgba(67, 86, 58, .1); }
 .ak-ai-welcome__orb svg { width: 22px; height: 22px; }

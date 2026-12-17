@@ -44,16 +44,26 @@ export const InventoryService = {
     const issues = []
     updateDb((db) => {
       const inv = ensureInventory(db)
-      for (const line of lines) {
+      const grouped = new Map()
+      for (const line of lines || []) {
         const size = String(line.sizeId || '250')
         const qty = Math.max(0, Math.floor(Number(line.qty) || 0))
-        const available = Number(inv[line.productId]?.[size] ?? 0)
-        if (qty > available) {
-          issues.push({ productId: line.productId, sizeId: size, available, requested: qty })
-          continue
+        const key = `${line.productId}:${size}`
+        const entry = grouped.get(key) || { productId: line.productId, sizeId: size, qty: 0 }
+        entry.qty += qty
+        grouped.set(key, entry)
+      }
+      for (const line of grouped.values()) {
+        const available = Number(inv[line.productId]?.[line.sizeId] ?? 0)
+        if (line.qty > available) {
+          issues.push({ productId: line.productId, sizeId: line.sizeId, available, requested: line.qty })
         }
+      }
+      if (issues.length) return db
+      for (const line of grouped.values()) {
+        const available = Number(inv[line.productId]?.[line.sizeId] ?? 0)
         inv[line.productId] = inv[line.productId] || {}
-        inv[line.productId][size] = available - qty
+        inv[line.productId][line.sizeId] = available - line.qty
       }
       db.inventory = inv
       return db
@@ -70,6 +80,22 @@ export const InventoryService = {
       for (const line of lines) {
         const size = String(line.sizeId || '250')
         const qty = Math.max(0, Math.floor(Number(line.qty) || 0))
+        inv[line.productId] = inv[line.productId] || {}
+        inv[line.productId][size] = Number(inv[line.productId][size] || 0) + qty
+      }
+      db.inventory = inv
+      return db
+    })
+    return { ok: true }
+  },
+
+  async addStock(lines) {
+    updateDb((db) => {
+      const inv = ensureInventory(db)
+      for (const line of lines || []) {
+        const size = String(line.sizeId || '250')
+        const qty = Math.max(0, Math.floor(Number(line.qty) || 0))
+        if (!line.productId || !qty) continue
         inv[line.productId] = inv[line.productId] || {}
         inv[line.productId][size] = Number(inv[line.productId][size] || 0) + qty
       }

@@ -30,7 +30,7 @@ export function buildOfferPdf(order, offer) {
     `Quantity discount: ${euro(offer.quantityDiscountCents)}`,
     `Commercial discount: ${euro(offer.commercialDiscountCents)}`,
     `Packaging: ${euro(offer.packagingCents)}`,
-    `Estimated shipping: ${euro(offer.shippingCents)}`,
+    `Confirmed shipping cost: ${euro(offer.shippingCents)}`,
     `Total: ${euro(offer.totalCents)}`,
     `Payment terms: ${offer.paymentTerms || ''}`,
     `Delivery: ${offer.deliveryFrom || ''} - ${offer.deliveryTo || offer.deliveryDate || ''}`,

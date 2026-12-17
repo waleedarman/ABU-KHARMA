@@ -1,5 +1,5 @@
 import { siteImages } from '@ak-site/site-assets.js'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatedOutlet } from '../../components/PageTransition'
 import Footer from '../../components/Footer'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -31,7 +31,8 @@ function IconUser() {
 
 function B2BLayout() {
   const { lang, setLang, isRtl, t } = useLanguage()
-  const { pathname } = useLocation()
+  const location = useLocation()
+  const { pathname } = location
   const navigate = useNavigate()
   const rootRef = useRef(null)
   const [accountOpen, setAccountOpen] = useState(false)
@@ -104,6 +105,19 @@ function B2BLayout() {
   const isHome = pathname === '/unternehmen' || pathname === '/unternehmen/'
   const unread = notes.filter((note) => !note.read).length
   const initial = (user?.companyName || user?.contactName || user?.email || 'A').trim().charAt(0).toUpperCase()
+
+  if (!loggedIn) {
+    return (
+      <Navigate
+        to="/anmelden"
+        replace
+        state={{
+          accountHint: 'b2b',
+          next: `${location.pathname}${location.search}${location.hash}`,
+        }}
+      />
+    )
+  }
 
   return (
     <div className={`ak-b2b ak-app${isHome ? ' ak-b2b--home' : ''}`} dir={isRtl ? 'rtl' : 'ltr'} ref={rootRef}>

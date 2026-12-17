@@ -49,6 +49,10 @@ function normalizeAddress(source) {
   }
 }
 
+function makeRequestToken() {
+  return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
 function accountAddress(user) {
   const split = splitStreet(user?.address)
   return normalizeAddress({
@@ -67,6 +71,7 @@ function CommercialRequestPage() {
   const user = AuthService.getCurrentUser()
   const products = useMemo(() => CommercialOrderService.getProducts(), [])
   const saved = readRequestState()
+  const [requestToken, setRequestToken] = useState(() => saved.requestToken || makeRequestToken())
   const reorder = location.state?.reorder
   const [step, setStep] = useState(saved.step || 1)
   const [lines, setLines] = useState(() => (reorder?.items || saved.items || []).map(withPacking))
@@ -113,8 +118,9 @@ function CommercialRequestPage() {
       preferredDeliveryDate,
       notes,
       packagingNotes,
+      requestToken,
     })
-  }, [lines, step, addressMode, addressId, address, preferredDeliveryDate, notes, packagingNotes, submitted])
+  }, [lines, step, addressMode, addressId, address, preferredDeliveryDate, notes, packagingNotes, requestToken, submitted])
 
   const totals = lines.reduce(
     (sum, line) => ({
@@ -185,6 +191,7 @@ function CommercialRequestPage() {
           preferredDeliveryDate,
           notes,
           packagingNotes,
+          requestToken,
         })
         navigate('/konto-auswaehlen', { state: { accountHint: 'b2b', next: '/unternehmen/anfrage' } })
         return
@@ -226,7 +233,7 @@ function CommercialRequestPage() {
     const delivery = addressMode === 'account' ? accountAddress(user) : normalizeAddress(address)
     setAddress(delivery)
     setSubmitting(true)
-    const key = `req-${user.email}-${lines.map((line) => `${line.productId}:${line.sizeId}:${line.orderingMethod}:${line.requestedQuantity}`).join('|')}-${delivery.postalCode}-${delivery.street}`
+    const key = `req-${user.email}-${requestToken}`
     const result = await CommercialOrderService.create(
       {
         items: lines,
@@ -259,6 +266,7 @@ function CommercialRequestPage() {
     setSubmitted(null)
     setLines([])
     setStep(1)
+    setRequestToken(makeRequestToken())
     setError('')
   }
 

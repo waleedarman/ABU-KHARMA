@@ -1,7 +1,7 @@
 /**
  * Shared B2B commercial lifecycle.
  * One commercial order record is the source of truth for the business portal,
- * the ABU KHARMA admin dashboard, and the existing logistics portal.
+ * the ABU KHARMA admin dashboard. External delivery is updated manually by admin.
  * Frontend role checks are prototype gates, not production authorization.
  */
 
@@ -9,7 +9,6 @@ import { getSession } from '../auth/mockAuth'
 import { getProductById } from '../data/products'
 import { AdminAuth } from './AdminAuth'
 import { InventoryService } from './InventoryService'
-import { LogisticsAuth } from './LogisticsAuth'
 import { businessKeyFromSession, getDb, subscribeDb, updateDb } from './mockDb'
 import { NotificationService } from './NotificationService'
 import {
@@ -18,18 +17,13 @@ import {
   COMMERCIAL_STATUS,
   commercialStageIndex,
   demoUnitCostCents,
-  estimateShippingCents,
-  quantityDiscountPercent,
   ORDERING_METHOD,
   COMMERCIAL_STATUS_LABELS,
   LEGACY_STATUS_MAP,
-  LOGISTICS_SUPPLIER,
-  LOGISTICS_SUPPLIERS,
   PAYMENT_STATUS,
   PACKAGING_OPTIONS,
   PAYMENT_TERMS_DEMO,
   WHOLESALE_PRODUCTS,
-  cartonCount,
   packingBreakdown,
   centsToEuroLabel,
   estimateLineCents,
@@ -47,36 +41,86 @@ function flattenCommercial() {
 }
 
 function normalizeStatus(status) {
-  return LEGACY_STATUS_MAP[status] || status
+  return LEGACY_STATUS_MAP[status]
+    || (status === 'awaiting_supplier_confirmation' || status === 'awaiting_logistics_change_approval'
+      ? COMMERCIAL_STATUS.READY_FOR_PICKUP
+      : status)
 }
 
 function normalizeOrder(order) {
   if (!order) return null
   const status = normalizeStatus(order.status)
-  const items = Array.isArray(order.items) && order.items.length
-    ? order.items
-    : order.productId
-      ? [
-          {
-            productId: order.retailProductId || order.productId,
-            sizeId: order.sizeId || 'legacy',
-            units: order.liters || order.units || 0,
-            cartons: order.packagingUnits || 0,
-            packagingRequirement: order.packagingId || '',
-          },
-        ]
-      : []
+  const items = normalizeLegacyItems(order)
   return {
     ...order,
     status,
+    commercialStatus: status,
     reference: order.reference || order.id,
     items,
     offers: Array.isArray(order.offers) ? order.offers : [],
     activity: Array.isArray(order.activity) ? order.activity : order.statusHistory || [],
     paymentStatus: order.paymentStatus || PAYMENT_STATUS.UNPAID,
     productionStatus: order.productionStatus || 'not_started',
-    shipmentStatus: order.shipmentStatus || 'not_assigned',
+    shipmentStatus: order.shipment?.status || order.shipmentStatus || 'not_assigned',
   }
+}
+
+function normalizeLegacyItems(order) {
+  if (Array.isArray(order.items) && order.items.length) {
+    return order.items.map((item) => {
+      const rawProductId = item.productId || item.retailProductId
+      const productId = productRule(rawProductId) ? rawProductId : 'black-seed-oil'
+      const rule = productRule(productId)
+      const providedSize = String(item.sizeId || '')
+      const sizeId = rule?.sizes.some((size) => size.id === providedSize)
+        ? providedSize
+        : String(rule?.sizes[0]?.id || (productId === 'gift-set' ? 'set' : productId === 'qizha-paste' ? '200g' : '500'))
+      const rawUnits = Number(item.units || item.qty || item.requestedQuantity || 0)
+      const units = Math.max(0, Math.floor(rawUnits))
+      const cartonCapacity = Number(item.cartonCapacity || rule?.unitsPerCarton?.[sizeId] || 1)
+      return {
+        ...item,
+        productId,
+        sizeId,
+        sizeLabel: item.sizeLabel || rule?.sizes.find((size) => size.id === sizeId)?.label || sizeId,
+        units,
+        requestedQuantity: item.requestedQuantity ?? units,
+        cartonCapacity,
+        fullCartons: Math.floor(units / cartonCapacity),
+        remainingUnits: units % cartonCapacity,
+        handlingCartons: Math.ceil(units / cartonCapacity),
+        cartons: Math.ceil(units / cartonCapacity),
+        estimate: item.estimate || estimateLineCents(productId, sizeId, units),
+      }
+    }).filter((item) => item.productId && item.units > 0)
+  }
+
+  const liters = Number(order.liters || order.units || 0)
+  const productId = order.productId || order.retailProductId || (order.variety === 'qizha' ? 'qizha-paste' : 'black-seed-oil')
+  const sizeId = String(order.sizeId || (productId === 'qizha-paste' ? '200g' : productId === 'gift-set' ? 'set' : '500'))
+  const rule = productRule(productId)
+  if (!rule || liters <= 0) return []
+  const unitCount = order.productId || order.retailProductId
+    ? liters
+    : productId === 'black-seed-oil' ? liters * 2 : liters
+  const units = Math.max(rule.minUnits, Math.ceil(unitCount))
+  const cartonCapacity = rule.unitsPerCarton[sizeId] || 1
+  return [{
+    productId,
+    sizeId,
+    sizeLabel: rule.sizes.find((size) => size.id === sizeId)?.label || sizeId,
+    orderingMethod: ORDERING_METHOD.UNITS,
+    requestedQuantity: units,
+    cartonCapacity,
+    units,
+    fullCartons: Math.floor(units / cartonCapacity),
+    remainingUnits: units % cartonCapacity,
+    handlingCartons: Math.ceil(units / cartonCapacity),
+    cartons: Math.ceil(units / cartonCapacity),
+    packagingRequirement: order.packagingId || '',
+    estimate: estimateLineCents(productId, sizeId, units),
+    migrationNote: 'Reconstructed from legacy demo quantity. Confirm quantity with the business before quoting.',
+  }]
 }
 
 function nextReference() {
@@ -93,6 +137,29 @@ function pushAdminNote(db, entry) {
     { id: `ntf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, at: Date.now(), read: false, ...entry },
     ...list,
   ].slice(0, 100)
+}
+
+function pushAdminNoteForOrder(order, type, refId, title) {
+  updateDb((db) => {
+    pushAdminNote(db, {
+      type,
+      refId,
+      title,
+      text: order.reference,
+      href: `/admin/b2b-bestellungen?q=${order.id}`,
+    })
+    return db
+  })
+}
+
+function pushBusinessNotification(order, type, refId, title) {
+  return NotificationService.notifyBusiness(order.businessKey, {
+    type,
+    refId,
+    title,
+    text: order.reference,
+    href: `/unternehmen/auftraege/${order.id}`,
+  })
 }
 
 function writeOrder(orderId, mutator) {
@@ -118,6 +185,7 @@ function appendActivity(order, { actor, role, action, detail, status }) {
   return {
     ...order,
     status: nextStatus,
+    commercialStatus: nextStatus,
     updatedAt: at,
     statusHistory: [
       ...(order.statusHistory || []),
@@ -139,14 +207,6 @@ function requireBusinessOwner(order) {
 function requireAdmin() {
   if (!AdminAuth.isLoggedIn()) return { ok: false, reason: 'admin-auth' }
   return { ok: true, actor: AdminAuth.getAdmin()?.email || 'admin' }
-}
-
-function requireSupplier(order) {
-  const session = LogisticsAuth.getSession()
-  if (!session?.supplierId) return { ok: false, reason: 'supplier-auth' }
-  const assigned = order?.shipment?.supplierId || order?.logisticsSupplierId || LOGISTICS_SUPPLIER.id
-  if (order && assigned !== session.supplierId) return { ok: false, reason: 'forbidden' }
-  return { ok: true, actor: session.email, supplierId: session.supplierId }
 }
 
 function validateItems(items) {
@@ -192,10 +252,10 @@ function currentOffer(order) {
 function buildOffer(order, payload = {}) {
   const lines = (payload.lines || order.items || []).map((line) => {
     const source = (order.items || []).find((item) => item.productId === line.productId && item.sizeId === line.sizeId) || line
-    const units = Math.floor(Number(source.units) || 0)
+    const units = Math.floor(Number(line.units ?? source.units) || 0)
     const unitCents = Math.floor(Number(line.unitCents) || 0)
-    const quantityDiscountPercent = quantityDiscountPercentFor(units)
-    const discountedUnitCents = Math.max(0, Math.round(unitCents * (1 - quantityDiscountPercent / 100)))
+    const quantityDiscountPercent = 0
+    const discountedUnitCents = unitCents
     const unitCostCents = demoUnitCostCents(line.productId, line.sizeId)
     return {
       productId: line.productId,
@@ -223,8 +283,7 @@ function buildOffer(order, payload = {}) {
   const commercialDiscountCents = Math.round(afterQuantityCents * (commercialDiscountPercent / 100))
   const netMerchandiseCents = afterQuantityCents - commercialDiscountCents
   const packagingCents = Math.max(0, Math.floor(Number(payload.packagingCents) || 0))
-  const estimatedShippingCents = estimateShippingCents(order.items || [])
-  const shippingCents = Math.max(0, Math.floor(Number(payload.shippingCents ?? estimatedShippingCents) || 0))
+  const shippingCents = Math.max(0, Math.floor(Number(payload.shippingCents) || 0))
   const taxCents = Math.max(0, Math.floor(Number(payload.taxCents) || 0))
   const otherCents = Math.max(0, Math.floor(Number(payload.otherCents) || 0))
   const totalCents = netMerchandiseCents + packagingCents + shippingCents + taxCents + otherCents
@@ -238,7 +297,7 @@ function buildOffer(order, payload = {}) {
     commercialDiscountPercent,
     commercialDiscountCents,
     packagingCents,
-    estimatedShippingCents,
+    shippingConfirmed: payload.shippingConfirmed === true,
     shippingCents,
     taxCents,
     otherCents,
@@ -250,10 +309,6 @@ function buildOffer(order, payload = {}) {
       marginPercent,
     },
   }
-}
-
-function quantityDiscountPercentFor(units) {
-  return quantityDiscountPercent(units)
 }
 
 function todayIso() {
@@ -342,19 +397,72 @@ function reviewReadiness(order, inventory) {
   const address = reviewAddress(order)
   if (!address.street || !address.postalCode || !address.city) issues.push('address')
   const hasItems = Array.isArray(order?.items) && order.items.length > 0
-  const hasQuantity = hasItems
-    ? order.items.every((item) => Number(item.units) > 0)
-    : Number(order?.liters) > 0
+  const hasQuantity = hasItems && order.items.every((item) => Number(item.units) > 0 && item.productId && item.sizeId)
   if (!hasQuantity) issues.push('quantity')
+  if (order?.migrationNeedsQuantityConfirmation) issues.push('legacy-quantity-confirmation')
   if (hasItems && (!Array.isArray(inventory?.lines) || !inventory.lines.length)) issues.push('inventory')
   return { ok: issues.length === 0, issues }
 }
 
 function ensureSeededDemoOrders() {
   const db = getDb()
-  if (db.meta?.commercialLifecycleSeeded) return
+  if (db.meta?.commercialLifecycleSeeded >= 7) return
   updateDb((next) => {
-    next.meta = { ...next.meta, commercialLifecycleSeeded: true, version: 5 }
+    const commercialOrders = { ...(next.commercialOrders || {}) }
+    Object.entries(commercialOrders).forEach(([businessKey, list]) => {
+      commercialOrders[businessKey] = (Array.isArray(list) ? list : []).map((legacy) => {
+        const normalized = normalizeOrder(legacy)
+        const needsRepair = !Array.isArray(legacy.items) || !legacy.items.length
+          || !legacy.deliveryAddress || !legacy.contactName || !legacy.businessEmail
+        const invalidItems = normalized.items.some((item) => !productRule(item.productId)?.sizes.some((size) => size.id === item.sizeId) || item.units < 1)
+        if (!needsRepair && !invalidItems) return { ...legacy, status: normalized.status, commercialStatus: normalized.status }
+        const address = reviewAddress(legacy)
+        const now = Date.now()
+        return {
+          ...legacy,
+          legacySnapshot: legacy.legacySnapshot || {
+            status: legacy.status,
+            liters: legacy.liters,
+            totalCents: legacy.totalCents,
+            migratedAt: now,
+          },
+          status: COMMERCIAL_STATUS.PENDING_REVIEW,
+          commercialStatus: COMMERCIAL_STATUS.PENDING_REVIEW,
+          items: normalized.items,
+          companyName: legacy.companyName || address.company || '',
+          contactName: legacy.contactName || legacy.companyName || address.company || '',
+          businessEmail: legacy.businessEmail || legacy.email || '',
+          deliveryAddress: { ...address, country: address.country || 'DE' },
+          offers: [],
+          currentOfferVersion: 0,
+          agreement: null,
+          invoiceId: null,
+          paymentStatus: PAYMENT_STATUS.UNPAID,
+          confirmedByAdmin: false,
+          estimateOnly: true,
+          inventoryAllocation: null,
+          shipment: null,
+          idempotencyKey: null,
+          migrationNeedsQuantityConfirmation: true,
+          statusHistory: [...(legacy.statusHistory || []), {
+            status: COMMERCIAL_STATUS.PENDING_REVIEW,
+            at: now,
+            actor: 'system',
+            label: 'Legacy demo request repaired; reconstructed quantity needs confirmation.',
+          }],
+          activity: [...(legacy.activity || legacy.statusHistory || []), {
+            at: now,
+            actor: 'system',
+            role: 'system',
+            action: 'legacy_request_repaired',
+            detail: 'Reconstructed from legacy demo data. Confirm requested quantity before quoting.',
+            status: COMMERCIAL_STATUS.PENDING_REVIEW,
+          }],
+        }
+      })
+    })
+    next.commercialOrders = commercialOrders
+    next.meta = { ...next.meta, commercialLifecycleSeeded: 7, version: 7 }
     return next
   })
 }
@@ -468,14 +576,6 @@ export const CommercialOrderService = {
     return { ok: true, ...(await inventorySnapshot(order.items)) }
   },
 
-  listLogisticsSuppliers() {
-    return LOGISTICS_SUPPLIERS.map((supplier) => ({
-      id: supplier.id,
-      name: supplier.name,
-      origin: supplier.origin,
-    }))
-  },
-
   async inspectReview(orderId) {
     const order = await this.getById(orderId)
     if (!order) return { ok: false, reason: 'not-found', issues: ['not-found'] }
@@ -530,7 +630,6 @@ export const CommercialOrderService = {
     const now = Date.now()
     const reference = nextReference()
     const shipment = shipmentEstimate(checked.items)
-    const merchandiseCents = checked.items.reduce((sum, line) => sum + line.estimate.lineCents, 0)
     const order = {
       id: reference,
       reference,
@@ -570,17 +669,16 @@ export const CommercialOrderService = {
       deliveryAddress: { ...address, country: 'DE' },
       preferredDeliveryDate: payload.preferredDeliveryDate || null,
       notes: payload.notes || '',
-      merchandiseCents,
-      shippingCents: 0,
-      totalCents: merchandiseCents,
-      totalLabel: centsToEuroLabel(merchandiseCents),
+      merchandiseCents: null,
+      shippingCents: null,
+      totalCents: null,
+      totalLabel: '',
       estimateOnly: true,
       confirmedByAdmin: false,
       offers: [],
       currentOfferVersion: 0,
       clarification: null,
       rejectionReason: '',
-      logisticsSupplierId: LOGISTICS_SUPPLIER.id,
       shipmentEstimate: shipment,
       inventoryAllocation: null,
       shipment: null,
@@ -588,7 +686,7 @@ export const CommercialOrderService = {
       invoiceId: null,
       receipt: null,
       idempotencyKey: idempotencyKey || null,
-      snapshotNote: 'Demonstration estimate only. Commercial values are confirmed in the offer.',
+      snapshotNote: 'No price has been set. Abu Kharma will prepare a commercial offer.',
     }
 
     updateDb((db) => {
@@ -614,7 +712,7 @@ export const CommercialOrderService = {
     if (!gate.ok) return gate
     if (order.status !== COMMERCIAL_STATUS.AWAITING_CLARIFICATION) return { ok: false, reason: 'invalid-status' }
     if (!String(message || '').trim()) return { ok: false, reason: 'message' }
-    return writeOrder(orderId, (item) =>
+    const result = writeOrder(orderId, (item) =>
       appendActivity(
         {
           ...item,
@@ -629,6 +727,58 @@ export const CommercialOrderService = {
         },
       ),
     )
+    if (result.ok) pushAdminNoteForOrder(order, 'clarification-replied', `${orderId}:clarification-replied:${Date.now()}`, 'Business replied to the clarification')
+    return result
+  },
+
+  async customerUpdateRequest(orderId, payload = {}) {
+    const order = await this.getById(orderId)
+    if (!order) return { ok: false, reason: 'not-found' }
+    const gate = requireBusinessOwner(order)
+    if (!gate.ok) return gate
+    const editable = [
+      COMMERCIAL_STATUS.PENDING_REVIEW,
+      COMMERCIAL_STATUS.AWAITING_CLARIFICATION,
+      COMMERCIAL_STATUS.PREPARING_OFFER,
+      COMMERCIAL_STATUS.OFFER_SENT,
+      COMMERCIAL_STATUS.REVISION_REQUESTED,
+    ]
+    if (!editable.includes(order.status) || order.agreement) return { ok: false, reason: 'invalid-status' }
+    const checked = validateItems(payload.items)
+    if (!checked.ok) return checked
+    const address = payload.deliveryAddress || {}
+    if (!address.street || !address.postalCode || !address.city) return { ok: false, reason: 'address' }
+    if (!/^\d{5}$/.test(String(address.postalCode))) return { ok: false, reason: 'postal' }
+    const wasOffered = [COMMERCIAL_STATUS.OFFER_SENT, COMMERCIAL_STATUS.REVISION_REQUESTED].includes(order.status)
+    const result = writeOrder(orderId, (item) => {
+      const offers = (item.offers || []).map((offer) =>
+        offer.version === item.currentOfferVersion && offer.status === 'sent'
+          ? { ...offer, status: 'superseded', supersededAt: Date.now(), supersededReason: 'request_changed' }
+          : offer,
+      )
+      return appendActivity(
+        {
+          ...item,
+          items: checked.items,
+          migrationNeedsQuantityConfirmation: false,
+          deliveryAddress: { ...address, country: 'DE' },
+          shipmentEstimate: shipmentEstimate(checked.items),
+          offers,
+          currentOfferVersion: offers.reduce((max, offer) => Math.max(max, offer.version || 0), 0),
+          agreement: null,
+          invoiceId: null,
+        },
+        {
+          actor: getSession()?.email,
+          role: 'business',
+          action: 'request_updated',
+          detail: 'Requested quantities or delivery address updated before agreement.',
+          status: wasOffered ? COMMERCIAL_STATUS.REVISION_REQUESTED : COMMERCIAL_STATUS.PENDING_REVIEW,
+        },
+      )
+    })
+    if (result.ok) pushAdminNoteForOrder(order, 'request-updated', `${orderId}:updated:${result.order.updatedAt}`, 'Business updated the request')
+    return result
   },
 
   async acceptOffer(orderId) {
@@ -639,6 +789,7 @@ export const CommercialOrderService = {
     if (order.status !== COMMERCIAL_STATUS.OFFER_SENT) return { ok: false, reason: 'invalid-status' }
     const offer = currentOffer(order)
     if (!offer || offer.status !== 'sent') return { ok: false, reason: 'offer' }
+    if (!offer.validUntil || offer.validUntil < todayIso()) return { ok: false, reason: 'offer-expired' }
     const dates = deliveryIssue(offer)
     if (dates) return { ok: false, reason: dates }
     const agreement = {
@@ -664,8 +815,11 @@ export const CommercialOrderService = {
       validUntil: offer.validUntil,
       terms: offer.terms,
       locked: false,
-      status: 'awaiting_approval',
-      approvals: { business: null, admin: null },
+      status: 'awaiting_admin',
+      approvals: {
+        business: { at: Date.now(), actor: getSession()?.email || 'business', role: 'business' },
+        admin: null,
+      },
       versions: [{ version: 1, offerVersion: offer.version, createdAt: Date.now() }],
       simulated: true,
       note: 'Demonstration agreement. Electronic approval is not a certified legal signature.',
@@ -711,13 +865,13 @@ export const CommercialOrderService = {
     }
     const result = writeOrder(orderId, (item) =>
       appendActivity(
-        { ...item, rejectionReason: String(reason || '').trim(), commercialStatus: COMMERCIAL_STATUS.CANCELLED },
+        { ...item, rejectionReason: String(reason || '').trim() },
         {
           actor: getSession()?.email,
           role: 'business',
           action: 'offer_rejected',
           detail: String(reason || '').trim(),
-          status: COMMERCIAL_STATUS.CANCELLED,
+          status: COMMERCIAL_STATUS.REJECTED,
         },
       ),
     )
@@ -779,14 +933,17 @@ export const CommercialOrderService = {
     const gate = requireBusinessOwner(order)
     if (!gate.ok) return gate
     if (order.status !== COMMERCIAL_STATUS.DELIVERED) return { ok: false, reason: 'invalid-status' }
+    if (order.receipt?.status === 'issue_reported') return { ok: false, reason: 'delivery-issue-open' }
     const problem = String(issue || '').trim()
+    if (order.receipt?.status === 'resolved' && problem) return { ok: false, reason: 'delivery-issue-resolved' }
     const result = writeOrder(orderId, (item) =>
       appendActivity(
         {
           ...item,
           receipt: {
+            ...(item.receipt || {}),
             confirmedAt: Date.now(),
-            issue: problem,
+            issue: problem || item.receipt?.issue || '',
             status: problem ? 'issue_reported' : 'confirmed',
           },
         },
@@ -878,7 +1035,7 @@ export const CommercialOrderService = {
     const order = await this.getById(orderId)
     if (!order || TERMINAL.has(order.status) || order.confirmedByAdmin) return { ok: false, reason: 'invalid-status' }
     if (!String(reason || '').trim()) return { ok: false, reason: 'reason' }
-    return writeOrder(orderId, (item) =>
+    const result = writeOrder(orderId, (item) =>
       appendActivity(
         { ...item, rejectionReason: reason.trim() },
         {
@@ -890,14 +1047,8 @@ export const CommercialOrderService = {
         },
       ),
     )
-  },
-
-  async adminRequestLogisticsQuote() {
-    return { ok: false, reason: 'use-offer-estimate' }
-  },
-
-  async supplierSubmitQuote() {
-    return { ok: false, reason: 'use-supplier-confirmation' }
+    if (result.ok) pushBusinessNotification(order, 'request-rejected', `${orderId}:rejected`, `Request rejected: ${reason.trim()}`)
+    return result
   },
 
   async adminSaveOffer(orderId, payload, { send = false } = {}) {
@@ -912,14 +1063,28 @@ export const CommercialOrderService = {
     ]
     if (!allowed.includes(order.status)) return { ok: false, reason: 'invalid-status' }
     const built = buildOffer(order, payload)
-    if (built.lines.some((line) => line.units < 1 || line.unitCents < 1)) return { ok: false, reason: 'offer-lines' }
+    const offerKeys = built.lines.map((line) => `${line.productId}:${line.sizeId}`)
+    const orderKeys = (order.items || []).map((line) => `${line.productId}:${line.sizeId}`)
+    if (
+      built.lines.length !== orderKeys.length
+      || new Set(offerKeys).size !== offerKeys.length
+      || orderKeys.some((key) => !offerKeys.includes(key))
+      || built.lines.some((line) => {
+        const requested = order.items.find((item) => item.productId === line.productId && item.sizeId === line.sizeId)
+        return line.units < 1 || line.unitCents < 1 || !requested || line.units !== requested.units
+      })
+    ) return { ok: false, reason: 'offer-lines' }
     const deliveryFrom = String(payload.deliveryFrom || payload.deliveryDate || '').trim()
     const deliveryTo = String(payload.deliveryTo || payload.deliveryDate || '').trim()
-    if (send && (!payload.paymentTerms || !deliveryFrom || !deliveryTo || !payload.validUntil)) {
+    if (send && (!payload.paymentTerms || !deliveryFrom || !deliveryTo || !payload.validUntil || payload.shippingConfirmed !== true)) {
       return { ok: false, reason: 'offer-fields' }
+    }
+    if (send && (!Number.isFinite(Number(payload.shippingCents)) || Number(payload.shippingCents) < 0)) {
+      return { ok: false, reason: 'shipping-unconfirmed' }
     }
     if (deliveryFrom && deliveryTo && deliveryFrom > deliveryTo) return { ok: false, reason: 'delivery-range' }
     if (send && (isPastDate(deliveryFrom) || isPastDate(deliveryTo))) return { ok: false, reason: 'delivery-past' }
+    if (send && (!payload.validUntil || isPastDate(String(payload.validUntil)))) return { ok: false, reason: 'offer-expired' }
     const existingDraft = (order.offers || []).find((item) => item.status === 'draft')
     const maxVersion = (order.offers || []).reduce((max, item) => Math.max(max, item.version || 0), 0)
     const version = existingDraft?.version || (order.status === COMMERCIAL_STATUS.OFFER_SENT || order.status === COMMERCIAL_STATUS.REVISION_REQUESTED ? maxVersion + 1 : maxVersion + 1)
@@ -935,10 +1100,7 @@ export const CommercialOrderService = {
       deliveryDate: deliveryTo,
       validUntil: payload.validUntil || '',
       terms: payload.terms || '',
-      estimateFlags: {
-        shipping: true,
-        prices: true,
-      },
+      estimateFlags: { shipping: false, prices: false },
       savedAt: Date.now(),
       sentAt: send ? Date.now() : null,
     }
@@ -990,7 +1152,7 @@ export const CommercialOrderService = {
     if (!gate.ok) return gate
     const order = await this.getById(orderId)
     if (!order) return { ok: false, reason: 'not-found' }
-    if (![COMMERCIAL_STATUS.AWAITING_CONFIRMATION, COMMERCIAL_STATUS.CONFIRMED].includes(order.status)) {
+    if (order.status !== COMMERCIAL_STATUS.AWAITING_CONFIRMATION) {
       return { ok: false, reason: 'invalid-status' }
     }
     const agreedTerms = order.agreement?.paymentTerms || terms || PAYMENT_TERMS_DEMO.id
@@ -1016,42 +1178,6 @@ export const CommercialOrderService = {
     })
   },
 
-  async approveAgreement(orderId, role) {
-    const order = await this.getById(orderId)
-    if (!order?.agreement) return { ok: false, reason: 'agreement-required' }
-    if (order.status !== COMMERCIAL_STATUS.AWAITING_CONFIRMATION) return { ok: false, reason: 'invalid-status' }
-    const dates = deliveryIssue(order.agreement)
-    if (dates) return { ok: false, reason: dates }
-    let actor = ''
-    if (role === 'business') {
-      const gate = requireBusinessOwner(order)
-      if (!gate.ok) return gate
-      actor = getSession()?.email || 'business'
-    } else if (role === 'admin') {
-      const gate = requireAdmin()
-      if (!gate.ok) return gate
-      actor = gate.actor
-    } else {
-      return { ok: false, reason: 'role' }
-    }
-    if (order.agreement.approvals?.[role]?.at) return { ok: true, duplicate: true, order }
-    const stamp = { at: Date.now(), actor, role }
-    return writeOrder(orderId, (item, db) => {
-      const agreement = {
-        ...item.agreement,
-        approvals: { ...(item.agreement.approvals || {}), [role]: stamp },
-      }
-      const both = agreement.approvals.business?.at && agreement.approvals.admin?.at
-      agreement.status = both ? 'approved' : 'awaiting_approval'
-      agreement.locked = Boolean(both)
-      db.commercialAgreements = { ...(db.commercialAgreements || {}), [agreement.id]: agreement }
-      return appendActivity(
-        { ...item, agreement },
-        { actor, role, action: 'agreement_approved', detail: `${role} ${new Date(stamp.at).toISOString()}` },
-      )
-    })
-  },
-
   async adminConfirmAgreement(orderId) {
     const gate = requireAdmin()
     if (!gate.ok) return gate
@@ -1067,9 +1193,7 @@ export const CommercialOrderService = {
     if (order.status !== COMMERCIAL_STATUS.AWAITING_CONFIRMATION && order.status !== COMMERCIAL_STATUS.OFFER_ACCEPTED) {
       return { ok: false, reason: 'invalid-status' }
     }
-    if (!order.agreement?.approvals?.business?.at || !order.agreement?.approvals?.admin?.at) {
-      return { ok: false, reason: 'approvals-required' }
-    }
+    if (!order.agreement?.approvals?.business?.at) return { ok: false, reason: 'business-acceptance-required' }
     const agreedTerms = order.agreement.paymentTerms || PAYMENT_TERMS_DEMO.id
     if (paymentRequiresConfirmation(agreedTerms) && order.paymentStatus !== PAYMENT_STATUS.SIMULATED_PAID) {
       return { ok: false, reason: 'payment-required' }
@@ -1087,6 +1211,10 @@ export const CommercialOrderService = {
     const agreement = {
       ...order.agreement,
       acceptedAt: Date.now(),
+      approvals: {
+        ...(order.agreement.approvals || {}),
+        admin: { at: Date.now(), actor: gate.actor, role: 'admin' },
+      },
       paymentMethod: payment.method,
       paymentTerms: order.agreement.paymentTerms || offer.paymentTerms,
       deliveryFrom: order.agreement.deliveryFrom || offer.deliveryFrom || '',
@@ -1112,12 +1240,13 @@ export const CommercialOrderService = {
         {
           id: agreement.id,
           commercialOrderId: order.id,
-          status: 'akzeptiert',
+          status: 'accepted-demo',
           createdAt: Date.now(),
           title: order.reference,
           version: agreement.version,
+          totalCents: agreement.totalCents,
         },
-        ...list,
+        ...list.filter((contract) => contract.id !== agreement.id),
       ]
       return appendActivity(
         {
@@ -1141,13 +1270,7 @@ export const CommercialOrderService = {
     await this.adminIssueInvoice(orderId)
     const allocated = await this.adminAllocateInventory(orderId)
     const fresh = await this.getById(orderId)
-    NotificationService.notifyBusiness(order.businessKey, {
-      type: 'order-confirmed',
-      refId: orderId,
-      title: 'Auftrag bestätigt',
-      text: order.reference,
-      href: `/unternehmen/auftraege/${orderId}`,
-    })
+    pushBusinessNotification(order, 'order-confirmed', orderId, 'Agreement approved; order preparation started')
     if (!allocated.ok) return { ok: false, reason: allocated.reason || 'inventory', order: fresh, agreement }
     return { ok: true, order: fresh, agreement }
   },
@@ -1165,23 +1288,39 @@ export const CommercialOrderService = {
     }
     if (order.inventoryAllocation?.allocatedAt) return { ok: true, duplicate: true, order }
     const snapshot = await inventorySnapshot(order.items)
-    const lines = snapshot.lines
-      .filter((line) => line.available > 0)
-      .map((line) => ({
+    const shortages = snapshot.lines.filter((line) => line.shortage > 0)
+    if (shortages.length) {
+      return writeOrder(orderId, (item) =>
+        appendActivity(
+          {
+            ...item,
+            inventoryAllocation: { status: 'awaiting-production', allocatedAt: null, lines: [], shortages, snapshot },
+            productionStatus: 'needs_production',
+          },
+          {
+            actor: gate.actor,
+            role: 'admin',
+            action: 'inventory_shortage_found',
+            detail: `${snapshot.shortageUnits} units need production or preparation. No stock reserved.`,
+            status: COMMERCIAL_STATUS.IN_PRODUCTION,
+          },
+        ),
+      ).ok
+        ? { ok: true, needsProduction: true, shortages, order: await this.getById(orderId) }
+        : { ok: false, reason: 'not-found' }
+    }
+    const lines = snapshot.lines.map((line) => ({
         productId: line.productId,
         sizeId: line.sizeId,
-        qty: Math.min(line.available, line.requested),
+        qty: line.requested,
       }))
-      .filter((line) => line.qty > 0)
-    if (lines.length) {
-      const reserved = await InventoryService.reserve(lines)
-      if (!reserved.ok) return { ok: false, reason: 'inventory', issues: reserved.issues }
-    }
+    const reserved = await InventoryService.reserve(lines)
+    if (!reserved.ok) return { ok: false, reason: 'inventory', issues: reserved.issues }
     return writeOrder(orderId, (item) =>
       appendActivity(
         {
           ...item,
-          inventoryAllocation: { allocatedAt: Date.now(), lines, snapshot },
+          inventoryAllocation: { status: 'reserved', allocatedAt: Date.now(), lines, shortages: [], snapshot },
           productionStatus: 'allocated',
         },
         {
@@ -1200,10 +1339,11 @@ export const CommercialOrderService = {
     if (!gate.ok) return gate
     const order = await this.getById(orderId)
     if (!order) return { ok: false, reason: 'not-found' }
-    if (![COMMERCIAL_STATUS.IN_PRODUCTION, COMMERCIAL_STATUS.PACKAGING, COMMERCIAL_STATUS.CONFIRMED].includes(order.status)) {
+    if (order.status !== COMMERCIAL_STATUS.IN_PRODUCTION || !order.inventoryAllocation?.allocatedAt) {
       return { ok: false, reason: 'invalid-status' }
     }
-    const nextStatus = patch.status === 'packaging' ? COMMERCIAL_STATUS.PACKAGING : order.status === COMMERCIAL_STATUS.CONFIRMED ? COMMERCIAL_STATUS.IN_PRODUCTION : order.status
+    if (patch.status !== 'packaging') return { ok: false, reason: 'production-step' }
+    const nextStatus = COMMERCIAL_STATUS.PACKAGING
     return writeOrder(orderId, (item) =>
       appendActivity(
         {
@@ -1226,10 +1366,12 @@ export const CommercialOrderService = {
     const gate = requireAdmin()
     if (!gate.ok) return gate
     const order = await this.getById(orderId)
-    if (!order || ![COMMERCIAL_STATUS.PACKAGING, COMMERCIAL_STATUS.IN_PRODUCTION].includes(order.status)) {
+    if (!order || order.status !== COMMERCIAL_STATUS.PACKAGING) {
       return { ok: false, reason: 'invalid-status' }
     }
-    if (!order.inventoryAllocation?.allocatedAt) return { ok: false, reason: 'inventory-not-allocated' }
+    const allocated = new Map((order.inventoryAllocation?.lines || []).map((line) => [`${line.productId}:${line.sizeId}`, Number(line.qty) || 0]))
+    const fullyAllocated = order.items.every((line) => allocated.get(`${line.productId}:${line.sizeId}`) === Number(line.units))
+    if (!order.inventoryAllocation?.allocatedAt || !fullyAllocated) return { ok: false, reason: 'inventory-incomplete' }
     const result = writeOrder(orderId, (item) =>
       appendActivity(
         { ...item, productionStatus: 'ready', readyAt: Date.now() },
@@ -1243,13 +1385,129 @@ export const CommercialOrderService = {
       ),
     )
     if (result.ok) {
-      NotificationService.notifyBusiness(order.businessKey, {
-        type: 'production-completed',
-        refId: orderId,
-        title: 'Produktion abgeschlossen',
-        text: order.reference,
-        href: `/unternehmen/auftraege/${orderId}`,
-      })
+      pushBusinessNotification(order, 'production-completed', orderId, 'Order is ready for carrier pickup')
+    }
+    return result
+  },
+
+  async adminCompleteProduction(orderId) {
+    const gate = requireAdmin()
+    if (!gate.ok) return gate
+    const order = await this.getById(orderId)
+    if (!order || order.status !== COMMERCIAL_STATUS.IN_PRODUCTION) return { ok: false, reason: 'invalid-status' }
+    const shortages = order.inventoryAllocation?.shortages || []
+    if (!shortages.length) return this.adminAllocateInventory(orderId)
+    if (order.production?.completedAt) return this.adminAllocateInventory(orderId)
+    await InventoryService.addStock(shortages.map((line) => ({
+      productId: line.productId,
+      sizeId: line.sizeId,
+      qty: line.shortage,
+    })))
+    writeOrder(orderId, (item) => appendActivity(
+      {
+        ...item,
+        production: { ...(item.production || {}), completedAt: Date.now(), completedLines: shortages },
+        productionStatus: 'production_completed',
+        inventoryAllocation: { ...item.inventoryAllocation, status: 'ready_to_reserve' },
+      },
+      {
+        actor: gate.actor,
+        role: 'admin',
+        action: 'production_completed',
+        detail: 'Demo production added the missing units to stock.',
+        status: COMMERCIAL_STATUS.IN_PRODUCTION,
+      },
+    ))
+    return this.adminAllocateInventory(orderId)
+  },
+
+  async customerCancelOrder(orderId, reason = '') {
+    return this.cancelOrder(orderId, reason, 'business')
+  },
+
+  async adminCancelOrder(orderId, reason = '') {
+    return this.cancelOrder(orderId, reason, 'admin')
+  },
+
+  async cancelOrder(orderId, reason = '', requestedRole = 'admin') {
+    const order = await this.getById(orderId)
+    if (!order) return { ok: false, reason: 'not-found' }
+    let actor
+    let role
+    if (requestedRole === 'admin') {
+      const gate = requireAdmin()
+      if (!gate.ok) return gate
+      actor = AdminAuth.getAdmin()?.email || 'admin'
+      role = 'admin'
+    } else {
+      const gate = requireBusinessOwner(order)
+      if (!gate.ok) return gate
+      actor = getSession()?.email || 'business'
+      role = 'business'
+    }
+    const blocked = new Set([
+      COMMERCIAL_STATUS.COLLECTED,
+      COMMERCIAL_STATUS.EXPORT_PREPARATION,
+      COMMERCIAL_STATUS.IN_TRANSIT,
+      COMMERCIAL_STATUS.CUSTOMS,
+      COMMERCIAL_STATUS.ARRIVED_DE,
+      COMMERCIAL_STATUS.OUT_FOR_DELIVERY,
+      COMMERCIAL_STATUS.DELIVERED,
+      COMMERCIAL_STATUS.COMPLETED,
+      COMMERCIAL_STATUS.REJECTED,
+      COMMERCIAL_STATUS.CANCELLED,
+    ])
+    if (blocked.has(order.status)) return { ok: false, reason: 'invalid-status' }
+    if (order.inventoryAllocation?.allocatedAt && !order.inventoryAllocation.releasedAt) {
+      await InventoryService.release(order.inventoryAllocation.lines || [])
+    }
+    const result = writeOrder(orderId, (item, db) => {
+      if (item.agreement?.id) {
+        db.commercialAgreements = {
+          ...(db.commercialAgreements || {}),
+          [item.agreement.id]: { ...item.agreement, status: 'cancelled', cancelledAt: Date.now() },
+        }
+        db.supplyContracts = {
+          ...(db.supplyContracts || {}),
+          [item.businessKey]: (db.supplyContracts?.[item.businessKey] || []).map((contract) =>
+            contract.id === item.agreement.id
+              ? { ...contract, status: 'cancelled-demo', cancelledAt: Date.now() }
+              : contract,
+          ),
+        }
+      }
+      if (item.invoiceId) {
+        db.businessInvoices = {
+          ...(db.businessInvoices || {}),
+          [item.businessKey]: (db.businessInvoices?.[item.businessKey] || []).map((invoice) =>
+            invoice.id === item.invoiceId ? { ...invoice, status: 'cancelled-demo', cancelledAt: Date.now() } : invoice,
+          ),
+        }
+      }
+      if (item.shipment?.id) {
+        const shipment = { ...item.shipment, status: COMMERCIAL_STATUS.CANCELLED, cancelledAt: Date.now() }
+        db.commercialShipments = { ...(db.commercialShipments || {}), [shipment.id]: shipment }
+        item.shipment = shipment
+      }
+      return appendActivity({
+        ...item,
+        cancellation: { at: Date.now(), actor, reason: String(reason || '').trim() },
+        inventoryAllocation: item.inventoryAllocation
+          ? { ...item.inventoryAllocation, releasedAt: Date.now(), status: 'released' }
+          : item.inventoryAllocation,
+      },
+      {
+        actor,
+        role,
+        action: 'order_cancelled',
+        detail: String(reason || '').trim(),
+        status: COMMERCIAL_STATUS.CANCELLED,
+      },
+      )
+    })
+    if (result.ok) {
+      if (role === 'admin') pushBusinessNotification(order, 'order-cancelled', orderId, 'The commercial request was cancelled')
+      else pushAdminNoteForOrder(order, 'order-cancelled', orderId + ':cancelled', 'Business cancelled the request')
     }
     return result
   },
@@ -1259,288 +1517,125 @@ export const CommercialOrderService = {
     if (!gate.ok) return gate
     const order = await this.getById(orderId)
     if (!order) return { ok: false, reason: 'not-found' }
-    const readyStatuses = [
-      COMMERCIAL_STATUS.CONFIRMED,
-      COMMERCIAL_STATUS.IN_PRODUCTION,
-      COMMERCIAL_STATUS.PACKAGING,
-      COMMERCIAL_STATUS.READY_FOR_PICKUP,
-    ]
-    if (!readyStatuses.includes(order.status)) return { ok: false, reason: 'invalid-status' }
+    if (order.status !== COMMERCIAL_STATUS.READY_FOR_PICKUP) return { ok: false, reason: 'invalid-status' }
     if (!order.inventoryAllocation?.allocatedAt) return { ok: false, reason: 'inventory-not-allocated' }
     if (order.shipment?.assignedAt) return { ok: true, duplicate: true, order }
-    const supplierId = String(payload.supplierId || order.logisticsSupplierId || LOGISTICS_SUPPLIER.id)
-    const supplier = LOGISTICS_SUPPLIERS.find((item) => item.id === supplierId)
-    if (!supplier) return { ok: false, reason: 'supplier' }
-    if (!String(payload.readyDate || payload.pickupDate || '').trim()) return { ok: false, reason: 'pickup-date' }
     const estimate = order.shipmentEstimate || shipmentEstimate(order.items)
     const address = reviewAddress(order)
-    const dimensions = (order.items || []).map((item) => {
-      const rule = productRule(item.productId)
-      const cm = rule?.cartonCm
-      return cm ? `${item.sizeId}:${cm.l}x${cm.w}x${cm.h}cm` : item.sizeId
-    }).join(' · ')
     const shipment = {
-      id: `shp-${order.id}`,
+      id: 'shp-' + order.id,
       orderId: order.id,
-      supplierId: supplier.id,
-      status: 'assigned',
+      status: COMMERCIAL_STATUS.READY_FOR_PICKUP,
       origin: COMMERCIAL_RULES.origin,
-      destination: `${address.street || ''} ${address.houseNumber || ''}, ${address.postalCode || ''} ${address.city || ''}, DE`.replace(/\s+/g, ' ').trim(),
+      destination: [address.street, address.houseNumber, address.postalCode, address.city, 'DE'].filter(Boolean).join(', '),
       cartons: estimate.cartons,
       weightKg: estimate.weightKg,
-      dimensions,
-      readyDate: payload.readyDate || payload.pickupDate,
-      pickupDate: payload.pickupDate || payload.readyDate,
-      deliveryFrom: order.agreement?.deliveryFrom || '',
-      deliveryTo: order.agreement?.deliveryTo || order.agreement?.deliveryDate || '',
-      items: (order.items || []).map((item) => ({
+      items: order.items.map((item) => ({
         productId: item.productId,
         sizeId: item.sizeId,
         units: item.units,
         handlingCartons: item.handlingCartons || item.cartons,
       })),
-      assignedAt: Date.now(),
+      pickupDate: payload.pickupDate || '',
       trackingNumber: '',
-      events: [{ at: Date.now(), action: 'assign', note: 'Shipment assigned' }],
+      assignedAt: Date.now(),
+      carrierContact: { channel: 'whatsapp', status: 'to_contact' },
+      events: [{ at: Date.now(), action: 'ready_for_pickup', note: 'Shipment handoff to external carrier is coordinated by WhatsApp.' }],
       proofOfDelivery: null,
-      logisticsConfirmed: false,
     }
     const result = writeOrder(orderId, (item, db) => {
       db.commercialShipments = { ...(db.commercialShipments || {}), [shipment.id]: shipment }
       return appendActivity(
-        {
-          ...item,
-          shipment,
-          shipmentId: shipment.id,
-          shipmentStatus: 'assigned',
-          logisticsSupplierId: supplier.id,
-        },
+        { ...item, shipment, shipmentId: shipment.id, shipmentStatus: COMMERCIAL_STATUS.READY_FOR_PICKUP },
         {
           actor: gate.actor,
           role: 'admin',
-          action: 'shipment_assigned',
-          detail: shipment.id,
-          status: COMMERCIAL_STATUS.AWAITING_SUPPLIER,
-        },
-      )
-    })
-    if (result.ok) {
-      NotificationService.notifySupplier(supplier.id, {
-        type: 'shipment-assigned',
-        refId: shipment.id,
-        title: 'Sendung zugewiesen',
-        text: order.reference,
-        href: '/demo-logistik',
-      })
-    }
-    return result
-  },
-
-  async supplierConfirmLogistics(orderId, payload = {}) {
-    const order = await this.getById(orderId)
-    if (!order) return { ok: false, reason: 'not-found' }
-    const gate = requireSupplier(order)
-    if (!gate.ok) return gate
-    if (order.status !== COMMERCIAL_STATUS.AWAITING_SUPPLIER) return { ok: false, reason: 'invalid-status' }
-    const shippingCostCents = Math.floor(Number(payload.shippingCostCents) || 0)
-    const deliveryFrom = String(payload.deliveryFrom || payload.deliveryDate || '').trim()
-    const deliveryTo = String(payload.deliveryTo || payload.deliveryDate || '').trim()
-    if (!payload.pickupAvailable || shippingCostCents <= 0 || !payload.pickupDate || !deliveryFrom || !deliveryTo) {
-      return { ok: false, reason: 'quote-fields' }
-    }
-    const agreedShipping = Number(order.agreement?.shippingCents || 0)
-    const agreedFrom = order.agreement?.deliveryFrom || ''
-    const agreedTo = order.agreement?.deliveryTo || order.agreement?.deliveryDate || ''
-    const costChanged = agreedShipping > 0 && shippingCostCents !== agreedShipping
-    const dateChanged = Boolean((agreedFrom && deliveryFrom < agreedFrom) || (agreedTo && deliveryTo > agreedTo))
-    const confirmation = {
-      pickupAvailable: true,
-      pickupDate: payload.pickupDate,
-      shippingCostCents,
-      deliveryFrom,
-      deliveryTo,
-      durationDays: Number(payload.durationDays) || COMMERCIAL_RULES.logisticsRates.durationDaysMin,
-      confirmedAt: Date.now(),
-      supplierId: gate.supplierId,
-    }
-    const needsApproval = costChanged || dateChanged
-    const result = writeOrder(orderId, (item, db) => {
-      const shipment = {
-        ...item.shipment,
-        pickupDate: confirmation.pickupDate,
-        logisticsConfirmation: confirmation,
-        logisticsConfirmed: !needsApproval,
-        status: needsApproval ? 'change_pending' : 'accepted',
-      }
-      db.commercialShipments = { ...(db.commercialShipments || {}), [shipment.id]: shipment }
-      db.logisticsQuotations = {
-        ...(db.logisticsQuotations || {}),
-        [`lquote-${order.id}`]: { id: `lquote-${order.id}`, orderId: order.id, ...confirmation, status: 'submitted' },
-      }
-      return appendActivity(
-        {
-          ...item,
-          shipment,
-          logisticsQuote: confirmation,
-          pendingLogisticsChange: needsApproval ? confirmation : null,
-        },
-        {
-          actor: gate.actor,
-          role: 'supplier',
-          action: 'logistics_quote_submitted',
-          detail: needsApproval ? 'Logistics change needs customer approval' : 'Logistics confirmed',
-          status: needsApproval ? COMMERCIAL_STATUS.AWAITING_LOGISTICS_CHANGE : COMMERCIAL_STATUS.READY_FOR_PICKUP,
-        },
-      )
-    })
-    if (result.ok) {
-      NotificationService.notifyBusiness(order.businessKey, {
-        type: needsApproval ? 'logistics-change' : 'logistics-confirmed',
-        refId: orderId,
-        title: needsApproval ? 'Änderung der Versandbedingungen' : 'Versand bestätigt',
-        text: order.reference,
-        href: `/unternehmen/auftraege/${orderId}`,
-      })
-      updateDb((db) => {
-        pushAdminNote(db, {
-          type: 'logistics-quote',
-          refId: orderId,
-          title: needsApproval ? 'تعديل شحن يحتاج موافقة العميل' : 'أكد المورّد الشحن',
-          text: order.reference,
-          href: `/admin/b2b-bestellungen?q=${orderId}`,
-        })
-        return db
-      })
-    }
-    return result
-  },
-
-  async customerApproveLogisticsChange(orderId, { accept = true } = {}) {
-    const order = await this.getById(orderId)
-    if (!order) return { ok: false, reason: 'not-found' }
-    const gate = requireBusinessOwner(order)
-    if (!gate.ok) return gate
-    if (order.status !== COMMERCIAL_STATUS.AWAITING_LOGISTICS_CHANGE) return { ok: false, reason: 'invalid-status' }
-    const pending = order.pendingLogisticsChange
-    if (!pending) return { ok: false, reason: 'offer' }
-    if (!accept) {
-      return writeOrder(orderId, (item) =>
-        appendActivity(
-          { ...item, pendingLogisticsChange: { ...pending, rejectedAt: Date.now() } },
-          {
-            actor: getSession()?.email,
-            role: 'business',
-            action: 'logistics_change_rejected',
-            detail: 'Customer rejected logistics change',
-            status: COMMERCIAL_STATUS.AWAITING_SUPPLIER,
-          },
-        ),
-      )
-    }
-    return writeOrder(orderId, (item, db) => {
-      const agreement = {
-        ...item.agreement,
-        shippingCents: pending.shippingCostCents,
-        deliveryFrom: pending.deliveryFrom,
-        deliveryTo: pending.deliveryTo,
-        deliveryDate: pending.deliveryTo,
-        totalCents: (item.agreement.totalCents || 0) - (item.agreement.shippingCents || 0) + pending.shippingCostCents,
-      }
-      const shipment = {
-        ...item.shipment,
-        logisticsConfirmed: true,
-        status: 'accepted',
-        deliveryFrom: pending.deliveryFrom,
-        deliveryTo: pending.deliveryTo,
-      }
-      db.commercialAgreements = { ...(db.commercialAgreements || {}), [agreement.id]: agreement }
-      db.commercialShipments = { ...(db.commercialShipments || {}), [shipment.id]: shipment }
-      return appendActivity(
-        { ...item, agreement, shipment, pendingLogisticsChange: null, shippingCents: pending.shippingCostCents, totalCents: agreement.totalCents },
-        {
-          actor: getSession()?.email,
-          role: 'business',
-          action: 'logistics_change_approved',
-          detail: 'Customer approved logistics change',
+          action: 'shipment_prepared',
+          detail: 'Shipment record prepared for external WhatsApp handoff.',
           status: COMMERCIAL_STATUS.READY_FOR_PICKUP,
         },
       )
     })
+    if (result.ok) pushBusinessNotification(order, 'shipment-ready', orderId + ':ready', 'Order is ready for carrier pickup')
+    return result
   },
 
-  async supplierUpdateShipment(orderId, action, payload = {}) {
-    const order = await this.getById(orderId)
-    if (!order) return { ok: false, reason: 'not-found' }
-    const gate = requireSupplier(order)
+  async adminUpdateShipment(orderId, nextStatus, payload = {}) {
+    const gate = requireAdmin()
     if (!gate.ok) return gate
-    if (!order.shipment?.assignedAt) return { ok: false, reason: 'not-assigned' }
-    if (!order.shipment.logisticsConfirmed && !['accept', 'tracking'].includes(action)) {
-      return { ok: false, reason: 'logistics-not-confirmed' }
+    const order = await this.getById(orderId)
+    if (!order?.shipment?.assignedAt) return { ok: false, reason: 'shipment-required' }
+    const transitions = {
+      ready_for_pickup: COMMERCIAL_STATUS.COLLECTED,
+      collected: COMMERCIAL_STATUS.EXPORT_PREPARATION,
+      export_preparation: COMMERCIAL_STATUS.IN_TRANSIT,
+      in_transit: COMMERCIAL_STATUS.CUSTOMS,
+      customs_clearance: COMMERCIAL_STATUS.ARRIVED_DE,
+      arrived_in_germany: COMMERCIAL_STATUS.OUT_FOR_DELIVERY,
+      out_for_delivery: COMMERCIAL_STATUS.DELIVERED,
     }
-
-    const map = {
-      accept: { from: [COMMERCIAL_STATUS.READY_FOR_PICKUP, COMMERCIAL_STATUS.AWAITING_SUPPLIER], status: COMMERCIAL_STATUS.READY_FOR_PICKUP, shipmentStatus: 'accepted' },
-      pickup_date: { from: [COMMERCIAL_STATUS.READY_FOR_PICKUP], status: COMMERCIAL_STATUS.READY_FOR_PICKUP, shipmentStatus: 'pickup_scheduled' },
-      collect: { from: [COMMERCIAL_STATUS.READY_FOR_PICKUP], status: COMMERCIAL_STATUS.COLLECTED, shipmentStatus: 'collected' },
-      export: { from: [COMMERCIAL_STATUS.COLLECTED], status: COMMERCIAL_STATUS.IN_TRANSIT, shipmentStatus: 'in_transit' },
-      transit: { from: [COMMERCIAL_STATUS.COLLECTED, COMMERCIAL_STATUS.EXPORT_PREPARATION], status: COMMERCIAL_STATUS.IN_TRANSIT, shipmentStatus: 'in_transit' },
-      customs: { from: [COMMERCIAL_STATUS.IN_TRANSIT], status: COMMERCIAL_STATUS.CUSTOMS, shipmentStatus: 'customs' },
-      arrived: { from: [COMMERCIAL_STATUS.CUSTOMS, COMMERCIAL_STATUS.IN_TRANSIT], status: COMMERCIAL_STATUS.IN_TRANSIT, shipmentStatus: 'in_transit' },
-      out_for_delivery: { from: [COMMERCIAL_STATUS.CUSTOMS, COMMERCIAL_STATUS.IN_TRANSIT, COMMERCIAL_STATUS.ARRIVED_DE], status: COMMERCIAL_STATUS.OUT_FOR_DELIVERY, shipmentStatus: 'out_for_delivery' },
-      deliver: { from: [COMMERCIAL_STATUS.OUT_FOR_DELIVERY], status: COMMERCIAL_STATUS.DELIVERED, shipmentStatus: 'delivered' },
-      tracking: { from: null, status: order.status, shipmentStatus: order.shipmentStatus },
+    const expected = transitions[order.status]
+    if (!expected || nextStatus !== expected) return { ok: false, reason: 'invalid-status' }
+    if (nextStatus === COMMERCIAL_STATUS.DELIVERED && !String(payload.proof || '').trim()) {
+      return { ok: false, reason: 'proof-required' }
     }
-    const step = map[action]
-    if (!step) return { ok: false, reason: 'action' }
-    if (step.from && !step.from.includes(order.status)) return { ok: false, reason: 'invalid-status' }
-    if (action === 'deliver' && !String(payload.proof || '').trim()) return { ok: false, reason: 'proof-required' }
-
+    const now = Date.now()
+    const shipment = {
+      ...order.shipment,
+      status: nextStatus,
+      trackingNumber: String(payload.trackingNumber || order.shipment.trackingNumber || '').trim(),
+      pickupDate: payload.pickupDate || order.shipment.pickupDate || '',
+      proofOfDelivery: nextStatus === COMMERCIAL_STATUS.DELIVERED
+        ? { text: String(payload.proof).trim(), at: now }
+        : order.shipment.proofOfDelivery,
+      events: [...(order.shipment.events || []), {
+        at: now,
+        action: nextStatus,
+        note: String(payload.note || '').trim(),
+        trackingNumber: String(payload.trackingNumber || order.shipment.trackingNumber || '').trim(),
+      }],
+    }
     const result = writeOrder(orderId, (item, db) => {
-      const event = {
-        at: Date.now(),
-        action,
-        note: payload.note || payload.proof || '',
-        trackingNumber: payload.trackingNumber || item.shipment.trackingNumber || '',
-      }
-      const shipment = {
-        ...item.shipment,
-        status: step.shipmentStatus,
-        trackingNumber: payload.trackingNumber || item.shipment.trackingNumber,
-        pickupDate: payload.pickupDate || item.shipment.pickupDate || '',
-        proofOfDelivery: action === 'deliver' ? { text: payload.proof.trim(), at: Date.now() } : item.shipment.proofOfDelivery,
-        events: [...(item.shipment.events || []), event],
-      }
       db.commercialShipments = { ...(db.commercialShipments || {}), [shipment.id]: shipment }
       return appendActivity(
-        { ...item, shipment, shipmentStatus: step.shipmentStatus },
+        { ...item, shipment, shipmentStatus: nextStatus },
         {
           actor: gate.actor,
-          role: 'supplier',
-          action: `shipment_${action}`,
-          detail: event.note,
-          status: step.status,
+          role: 'admin',
+          action: 'shipment_status_updated',
+          detail: nextStatus + (payload.note ? ': ' + payload.note : ''),
+          status: nextStatus,
         },
       )
     })
     if (result.ok) {
-      NotificationService.notifyBusiness(order.businessKey, {
-        type: `shipment-${action}`,
-        refId: `${orderId}:${action}`,
-        title: action === 'deliver' ? 'Lieferung abgeschlossen' : 'Sendungsstatus aktualisiert',
-        text: order.reference,
-        href: `/unternehmen/auftraege/${orderId}`,
-      })
-      updateDb((db) => {
-        pushAdminNote(db, {
-          type: 'shipment-update',
-          refId: `${orderId}:${action}`,
-          title: 'تحديث شحنة',
-          text: `${order.reference} · ${action}`,
-          href: `/admin/b2b-bestellungen?q=${orderId}`,
-        })
-        return db
-      })
+      pushBusinessNotification(order, 'shipment-update-' + nextStatus, orderId + ':' + nextStatus, 'Shipment status updated: ' + nextStatus)
+      pushAdminNoteForOrder(order, 'shipment-update', orderId + ':' + nextStatus, 'Shipment status updated: ' + nextStatus)
     }
+    return result
+  },
+
+  async adminResolveDeliveryIssue(orderId, resolution) {
+    const gate = requireAdmin()
+    if (!gate.ok) return gate
+    const order = await this.getById(orderId)
+    if (!order || order.receipt?.status !== 'issue_reported') return { ok: false, reason: 'delivery-issue-required' }
+    const note = String(resolution || '').trim()
+    if (!note) return { ok: false, reason: 'resolution-required' }
+    const result = writeOrder(orderId, (item) => appendActivity(
+      {
+        ...item,
+        receipt: { ...item.receipt, status: 'resolved', resolution: note, resolvedAt: Date.now() },
+      },
+      {
+        actor: gate.actor,
+        role: 'admin',
+        action: 'delivery_issue_resolved',
+        detail: note,
+        status: COMMERCIAL_STATUS.DELIVERED,
+      },
+    ))
+    if (result.ok) pushBusinessNotification(order, 'delivery-issue-resolved', orderId + ':issue-resolved', 'Delivery issue reviewed by Abu Kharma')
     return result
   },
 
@@ -1548,7 +1643,7 @@ export const CommercialOrderService = {
     const gate = requireAdmin()
     if (!gate.ok) return gate
     const order = await this.getById(orderId)
-    if (!order?.agreement) return { ok: false, reason: 'agreement-required' }
+    if (!order?.agreement || !order.confirmedByAdmin) return { ok: false, reason: 'agreement-required' }
     if (order.invoiceId) {
       const status = order.paymentStatus === PAYMENT_STATUS.SIMULATED_PAID ? 'paid-demo' : 'due-demo'
       const refreshed = writeOrder(orderId, (item, db) => {
@@ -1557,7 +1652,13 @@ export const CommercialOrderService = {
           ...db.businessInvoices,
           [item.businessKey]: list.map((invoice) => (
             invoice.id === item.invoiceId
-              ? { ...invoice, status, paymentTerms: item.agreement?.paymentTerms || invoice.paymentTerms }
+              ? {
+                  ...invoice,
+                  totalCents: item.agreement.totalCents,
+                  totalLabel: centsToEuroLabel(item.agreement.totalCents),
+                  status,
+                  paymentTerms: item.agreement.paymentTerms || invoice.paymentTerms,
+                }
               : invoice
           )),
         }
@@ -1576,36 +1677,6 @@ export const CommercialOrderService = {
     })
   },
 
-  listLogisticsQueue() {
-    const session = LogisticsAuth.getSession()
-    if (!session?.supplierId) return { requests: [], shipments: [] }
-    const db = getDb()
-    const orders = flattenCommercial().map(normalizeOrder)
-    const requests = orders
-      .filter((order) => order.shipment?.supplierId === session.supplierId && order.status === COMMERCIAL_STATUS.AWAITING_SUPPLIER)
-      .map((order) => ({
-        id: order.shipment.id,
-        orderId: order.id,
-        reference: order.reference,
-        origin: order.shipment.origin,
-        destination: order.shipment.destination,
-        cartons: order.shipment.cartons,
-        weightKg: order.shipment.weightKg,
-        dimensions: order.shipment.dimensions,
-        items: order.shipment.items || order.items,
-        pickupDate: order.shipment.pickupDate,
-        readyDate: order.shipment.readyDate,
-        deliveryFrom: order.shipment.deliveryFrom,
-        deliveryTo: order.shipment.deliveryTo,
-        status: 'requested',
-      }))
-    const shipments = orders.filter(
-      (order) => order.shipment?.supplierId === session.supplierId && order.shipment?.assignedAt && order.shipment?.logisticsConfirmed,
-    )
-    return { requests, shipments, quotations: Object.values(db.logisticsQuotations || {}) }
-  },
-
-  /** Compatibility wrappers used by older admin actions. */
   async adminConfirmOrder(orderId) {
     return this.adminConfirmAgreement(orderId)
   },

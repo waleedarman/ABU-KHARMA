@@ -158,10 +158,13 @@ export const COMMERCIAL_FULFILLMENT_FLOW = [
   COMMERCIAL_STATUS.AWAITING_CONFIRMATION,
   COMMERCIAL_STATUS.CONFIRMED,
   COMMERCIAL_STATUS.IN_PRODUCTION,
-  COMMERCIAL_STATUS.AWAITING_SUPPLIER,
+  COMMERCIAL_STATUS.PACKAGING,
+  COMMERCIAL_STATUS.READY_FOR_PICKUP,
   COMMERCIAL_STATUS.COLLECTED,
+  COMMERCIAL_STATUS.EXPORT_PREPARATION,
   COMMERCIAL_STATUS.IN_TRANSIT,
   COMMERCIAL_STATUS.CUSTOMS,
+  COMMERCIAL_STATUS.ARRIVED_DE,
   COMMERCIAL_STATUS.OUT_FOR_DELIVERY,
   COMMERCIAL_STATUS.DELIVERED,
   COMMERCIAL_STATUS.COMPLETED,
@@ -176,11 +179,9 @@ export const LEGACY_STATUS_MAP = {
   qualitaetskontrolle: 'packaging',
   verpackung: 'packaging',
   export_palaestina: 'in_transit',
-  export_preparation: 'in_transit',
   internationaler_transport: 'in_transit',
   zollabfertigung: 'customs_clearance',
   in_deutschland: 'in_transit',
-  arrived_in_germany: 'in_transit',
   zugestellt: 'delivered',
   storniert: 'cancelled',
   abgelehnt: 'rejected',
@@ -192,21 +193,6 @@ export const PAYMENT_STATUS = {
   SIMULATED_PAID: 'simulated_paid',
   WAIVED_ON_TERMS: 'due_on_terms',
 }
-
-export const LOGISTICS_SUPPLIER = {
-  id: 'levant-export',
-  name: 'Levant Export Logistics',
-  email: 'logistics@abukharma.demo',
-  password: 'Logistics123!',
-  origin: 'Nablus, Palestine',
-}
-
-/** Demo suppliers available for commercial quote assignment. Replace with a suppliers table later. */
-export const LOGISTICS_SUPPLIERS = [
-  LOGISTICS_SUPPLIER,
-  { id: 'nablus-freight', name: 'Nablus Freight Desk', origin: 'Nablus, Palestine' },
-  { id: 'levant-coast', name: 'Levant Coast Forwarding', origin: 'Aqaba, Jordan' },
-]
 
 /**
  * Demonstration commercial rules. Change these values when verified
@@ -227,13 +213,6 @@ export const COMMERCIAL_RULES = {
     { minUnits: 96, percent: 5 },
     { minUnits: 48, percent: 3 },
   ],
-  logisticsRates: {
-    baseCents: 8500,
-    perCartonCents: 420,
-    perKgCents: 35,
-    durationDaysMin: 12,
-    durationDaysMax: 21,
-  },
   products: {
     'qizha-paste': {
       sizes: QIZHA_SIZES,
@@ -260,6 +239,15 @@ export const COMMERCIAL_RULES = {
       cartonCm: { l: 42, w: 32, h: 26 },
     },
   },
+}
+
+/** Demo account for the existing B2C fulfillment page only. B2B uses admin-managed shipment updates. */
+export const LOGISTICS_SUPPLIER = {
+  id: 'levant-export',
+  name: 'Levant Export Logistics',
+  email: 'logistics@abukharma.demo',
+  password: 'Logistics123!',
+  origin: 'Nablus, Palestine',
 }
 
 export const WHOLESALE_PRODUCTS = [
@@ -399,14 +387,6 @@ export function demoUnitCostCents(productId, sizeId) {
   return Math.max(0, Math.round(wholesale * (COMMERCIAL_RULES.demoUnitCostRatio || 0.58)))
 }
 
-export function estimateShippingCents(items = []) {
-  const estimate = shipmentEstimate(items)
-  const rates = COMMERCIAL_RULES.logisticsRates
-  return Math.max(0, Math.round(
-    rates.baseCents + estimate.cartons * rates.perCartonCents + estimate.weightKg * rates.perKgCents,
-  ))
-}
-
 export function commercialStageIndex(status) {
   const normalized = LEGACY_STATUS_MAP[status] || status
   if (['rejected', 'cancelled'].includes(normalized)) return 0
@@ -418,8 +398,6 @@ export function commercialStageIndex(status) {
     'in_production',
     'packaging',
     'ready_for_pickup',
-    'awaiting_supplier_confirmation',
-    'awaiting_logistics_change_approval',
   ].includes(normalized)) return 3
   return 4
 }
