@@ -4,6 +4,7 @@
  */
 
 import { supabase } from '../lib/supabaseClient'
+import { withTimeout } from '../lib/async'
 
 const ACCOUNT_TYPE_KEY = 'abu-kharma-account-type'
 
@@ -59,12 +60,16 @@ function profileToUser(profile, session) {
 
 async function fetchProfile(userId) {
   if (!userId) return null
-  const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
-  if (error) {
-    console.warn('[auth] profile fetch failed', error.message)
+  const result = await withTimeout(
+    Promise.resolve(supabase.from('profiles').select('*').eq('id', userId).maybeSingle()),
+    2000,
+    { data: null, error: { message: 'profile timeout' } },
+  )
+  if (result?.error) {
+    console.warn('[auth] profile fetch failed', result.error.message)
     return null
   }
-  return data
+  return result?.data || null
 }
 
 let cachedSession = null

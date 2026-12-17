@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService, ORDER_STATUS } from '../../services'
-import { subscribeLoad } from '../../lib/async'
+import { useAdminPageLoad } from './useAdminPageLoad'
+import { adminCacheGet, adminCacheSet } from './adminCache'
 import { adminOrderStatusLabel, adminProductLabel, adminSizeLabel } from './adminLabels'
 import { DataTable, Modal, NoticeModal, PageSkeleton, Status, statusTone } from './AdminUi'
+
+const B2C_CACHE_KEY = 'admin:b2c-orders'
 
 const STATUS_TAB_IDS = [
   '',
@@ -65,8 +68,8 @@ function resultMessage(t, result) {
 function AdminB2COrdersPage() {
   const { t, formatEuro, formatDateTime } = useAdminI18n()
   const [params, setParams] = useSearchParams()
-  const [allOrders, setAllOrders] = useState([])
-  const [ready, setReady] = useState(false)
+  const cached = adminCacheGet(B2C_CACHE_KEY)
+  const [allOrders, setAllOrders] = useState(() => cached || [])
   const [selected, setSelected] = useState(null)
   const [query, setQuery] = useState(params.get('q') || '')
   const [status, setStatus] = useState('')
@@ -74,20 +77,19 @@ function AdminB2COrdersPage() {
   const [month, setMonth] = useState('')
   const [notice, setNotice] = useState(null)
 
-  async function load() {
-    try {
+  const ready = useAdminPageLoad(
+    async () => {
       const list = await AdminService.listB2COrders({ query: '', status: '' })
+      adminCacheSet(B2C_CACHE_KEY, list)
       setAllOrders(list)
       if (params.get('q')) {
         const found = list.find((o) => o.id === params.get('q'))
         if (found) setSelected(found)
       }
-    } finally {
-      setReady(true)
-    }
-  }
-
-  useEffect(() => subscribeLoad((cb) => AdminService.subscribe(cb), load), [])
+    },
+    [],
+    { initialReady: Boolean(cached) },
+  )
 
   const statuses = useMemo(() => Object.values(ORDER_STATUS), [])
 
@@ -178,9 +180,14 @@ function AdminB2COrdersPage() {
     URL.revokeObjectURL(url)
   }
 
-  function openOrder(order) {
+  async function openOrder(order) {
     setNotice(null)
     setSelected(order)
+    // List fetch is light (no line items) — hydrate detail in background.
+    if (order?.id && !(order.items || []).length) {
+      const full = await AdminService.getB2COrder(order.id)
+      if (full) setSelected(full)
+    }
   }
 
   function updateQuery(value) {

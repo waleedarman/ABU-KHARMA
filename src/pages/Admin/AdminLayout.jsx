@@ -23,6 +23,7 @@ import {
 const logo = siteImages['/images/brand/logo-horizontal.png']
 import { AdminAuth, AdminService } from '../../services'
 import { ensureAdminDemoSeed } from '../../services/adminDemoSeed'
+import { withTimeout } from '../../lib/async'
 import { useAdminI18n } from './useAdminI18n'
 import './AdminTheme.css'
 
@@ -115,12 +116,14 @@ function AdminLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [openGroups, setOpenGroups] = useState(loadOpenGroups)
-  const [authReady, setAuthReady] = useState(false)
+  // If session was already restored, skip the full-page boot skeleton.
+  const [authReady, setAuthReady] = useState(() => AdminAuth.isLoggedIn())
   const [adminLoggedIn, setAdminLoggedIn] = useState(() => AdminAuth.isLoggedIn())
 
   useEffect(() => {
     let alive = true
-    AdminAuth.refresh().finally(() => {
+    const boot = withTimeout(AdminAuth.refresh(), 2000, null)
+    boot.finally(() => {
       if (!alive) return
       setAdminLoggedIn(AdminAuth.isLoggedIn())
       setAuthReady(true)

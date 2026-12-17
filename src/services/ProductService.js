@@ -8,6 +8,7 @@ import {
 import { InventoryService } from './InventoryService'
 import { getDb } from './mockDb'
 import { supabase } from '../lib/supabaseClient'
+import { withTimeout } from '../lib/async'
 
 let catalogCache = null
 let catalogCachedAt = 0
@@ -121,7 +122,12 @@ async function loadRemoteCatalog(includeUnlisted = false) {
   let query = supabase.from('products').select('*, product_sizes(*)').order('sort_order')
   if (!includeUnlisted) query = query.eq('listed', true)
 
-  const { data, error } = await query
+  const result = await withTimeout(Promise.resolve(query), 2000, null)
+  if (!result) {
+    console.warn('[ProductService] remote catalog timed out')
+    return null
+  }
+  const { data, error } = result
   if (error || !data) {
     console.warn('[ProductService] remote catalog failed', error?.message)
     return null

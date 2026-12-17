@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AdminService, CommercialOrderService, COMMERCIAL_STATUS } from '../../services'
-import { subscribeLoad } from '../../lib/async'
+import { useAdminPageLoad } from './useAdminPageLoad'
+import { adminCacheGet, adminCacheSet } from './adminCache'
 import { adminCommercialStatusLabel, adminProductLabel, adminSizeLabel } from './adminLabels'
+
+const B2B_CACHE_KEY = 'admin:b2b-orders'
 import { DataTable, NoticeModal, PageHeader, PageSkeleton, Status, Tabs } from './AdminUi'
 import { useAdminI18n } from './useAdminI18n'
 import { downloadAgreementPdf } from '../B2B/agreementPdf'
@@ -46,8 +49,8 @@ function offerLines(order) {
 function AdminB2BOrdersPage() {
   const { t } = useAdminI18n()
   const [params] = useSearchParams()
-  const [orders, setOrders] = useState([])
-  const [ready, setReady] = useState(false)
+  const cached = adminCacheGet(B2B_CACHE_KEY)
+  const [orders, setOrders] = useState(() => cached || [])
   const [tab, setTab] = useState('')
   const [selected, setSelected] = useState(null)
   const [inventory, setInventory] = useState(null)
@@ -76,9 +79,10 @@ function AdminB2BOrdersPage() {
   const [lines, setLines] = useState([])
   const [pay, setPay] = useState({ method: 'bank-transfer-demo', terms: 'net30-demo', status: 'simulated_paid' })
 
-  async function load() {
-    try {
+  const ready = useAdminPageLoad(
+    async () => {
       const list = await AdminService.listB2BOrders({ query: '', status: '' })
+      adminCacheSet(B2B_CACHE_KEY, list)
       setOrders(list)
       const q = params.get('q')
       if (q) {
@@ -92,12 +96,10 @@ function AdminB2BOrdersPage() {
           setReview(await CommercialOrderService.inspectReview(fresh.id))
         }
       }
-    } finally {
-      setReady(true)
-    }
-  }
-
-  useEffect(() => subscribeLoad((cb) => AdminService.subscribe(cb), load), [])
+    },
+    [],
+    { initialReady: Boolean(cached) },
+  )
 
   const rows = useMemo(() => (tab ? orders.filter((order) => order.status === tab) : orders), [orders, tab])
 

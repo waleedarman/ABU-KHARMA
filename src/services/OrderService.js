@@ -16,12 +16,18 @@ function remoteEnabled() {
   return Boolean(import.meta.env.VITE_SUPABASE_URL)
 }
 
-async function fetchRemoteOrders({ userId = null, orderId = null } = {}) {
+async function fetchRemoteOrders({ userId = null, orderId = null, light = false } = {}) {
   return withTimeout(
     (async () => {
-      let query = supabase.from('orders').select('*, order_items(*)').order('created_at', { ascending: false })
+      // List views don't need order_items — skip the join for speed.
+      const select = light || (!orderId && !userId)
+        ? '*'
+        : '*, order_items(*)'
+      let query = supabase.from('orders').select(select).order('created_at', { ascending: false })
       if (userId) query = query.eq('user_id', userId)
       if (orderId) query = query.eq('id', orderId)
+      // Admin list: cap rows so the first paint stays fast
+      if (!orderId) query = query.limit(light || !userId ? 100 : 50)
       const { data, error } = await query
       if (error || !data) {
         if (error) console.warn('[OrderService] remote fetch failed', error.message)
@@ -29,7 +35,7 @@ async function fetchRemoteOrders({ userId = null, orderId = null } = {}) {
       }
       return data.map((row) => mapOrderRow(row, row.order_items || []))
     })(),
-    10000,
+    2000,
     [],
   )
 }
@@ -69,16 +75,17 @@ export const OrderService = {
     return [...list].sort((a, b) => b.createdAt - a.createdAt)
   },
 
-  async listAll() {
+  async listAll({ light = true } = {}) {
     if (remoteEnabled()) {
-      return fetchRemoteOrders()
+      return fetchRemoteOrders({ light })
     }
     return flattenOrders().sort((a, b) => b.createdAt - a.createdAt)
   },
 
   async getById(orderId) {
     if (remoteEnabled() && orderId) {
-      const remote = await fetchRemoteOrders({ orderId })
+      // Detail needs line items
+      const remote = await fetchRemoteOrders({ orderId, light: false })
       return remote[0] || null
     }
     return flattenOrders().find((order) => order.id === orderId) || null

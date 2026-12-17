@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
-import { subscribeLoad } from '../../lib/async'
+import { useAdminPageLoad } from './useAdminPageLoad'
 import { adminCommercialStatusLabel, adminContractStatusLabel } from './adminLabels'
 import { DataTable, EmptyState, Modal, NoticeModal, PageSkeleton, Status, statusTone } from './AdminUi'
 
@@ -38,7 +38,6 @@ function AdminContractsPage() {
   const { t, formatEuro, formatDateTime } = useAdminI18n()
   const [contracts, setContracts] = useState([])
   const [orders, setOrders] = useState([])
-  const [ready, setReady] = useState(false)
   const [orderId, setOrderId] = useState('')
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
@@ -55,20 +54,14 @@ function AdminContractsPage() {
     [contracts, orderId],
   )
 
-  async function load() {
-    try {
-      const [list, b2b] = await Promise.all([
-        AdminService.listContracts(),
-        AdminService.listB2BOrders({}),
-      ])
-      setContracts(list)
-      setOrders(b2b.filter((o) => o.confirmedByAdmin))
-    } finally {
-      setReady(true)
-    }
-  }
-
-  useEffect(() => subscribeLoad((cb) => AdminService.subscribe(cb), load), [])
+  const ready = useAdminPageLoad(async () => {
+    const [list, b2b] = await Promise.all([
+      AdminService.listContracts(),
+      AdminService.listB2BOrders({}),
+    ])
+    setContracts(list)
+    setOrders(b2b.filter((o) => o.confirmedByAdmin))
+  })
 
   const yearOptions = useMemo(() => {
     const years = new Set()

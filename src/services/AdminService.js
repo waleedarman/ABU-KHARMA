@@ -13,7 +13,7 @@ import { getDb, subscribeDb, updateDb } from './mockDb'
 import { OrderService } from './OrderService'
 import { PLATFORM, ORDER_STATUS, ORDER_STATUS_LABELS } from './platformConfig'
 import { supabase } from '../lib/supabaseClient'
-import { withTimeout } from '../lib/async'
+import { REMOTE_TIMEOUT_MS, withTimeout } from '../lib/async'
 import {
   COMMERCIAL_STATUS,
   COMMERCIAL_STATUS_LABELS,
@@ -139,6 +139,12 @@ export function getCatalogProduct(id) {
 export const AdminService = {
   /** Debounced mockDb subscription — avoids reload storms while a page is fetching. */
   subscribe(callback) {
+    // Live Supabase: local mockDb updates (settings cache, activity log, etc.)
+    // must NOT re-trigger every admin page's full remote fetch — that was the
+    // main reason pages sat on skeletons for many seconds.
+    if (import.meta.env.VITE_SUPABASE_URL) {
+      return () => {}
+    }
     let timer = null
     return subscribeDb(() => {
       clearTimeout(timer)
@@ -194,7 +200,11 @@ export const AdminService = {
 
   async loadRemoteSettings() {
     if (!import.meta.env.VITE_SUPABASE_URL) return getAdminSettings()
-    const { data, error } = await supabase.from('platform_settings').select('*').eq('id', 'default').maybeSingle()
+    const { data, error } = await withTimeout(
+      Promise.resolve(supabase.from('platform_settings').select('*').eq('id', 'default').maybeSingle()),
+      REMOTE_TIMEOUT_MS,
+      { data: null, error: { message: 'settings timeout' } },
+    )
     if (error || !data) return getAdminSettings()
     let next = null
     updateDb((db) => {
@@ -238,9 +248,19 @@ export const AdminService = {
     const [b2cAll, b2bAll, profilesRes, invRes] = await Promise.all([
       OrderService.listAll(),
       CommercialOrderService.listAll(),
-      remote ? supabase.from('profiles').select('id, account_type, email') : Promise.resolve({ data: null }),
       remote
-        ? supabase.from('inventory').select('product_id, size_id, quantity')
+        ? withTimeout(
+            Promise.resolve(supabase.from('profiles').select('id, account_type, email')),
+            REMOTE_TIMEOUT_MS,
+            { data: [] },
+          )
+        : Promise.resolve({ data: null }),
+      remote
+        ? withTimeout(
+            Promise.resolve(supabase.from('inventory').select('product_id, size_id, quantity')),
+            REMOTE_TIMEOUT_MS,
+            { data: [] },
+          )
         : Promise.resolve({ data: null }),
     ])
 
@@ -407,7 +427,7 @@ export const AdminService = {
 
   /* ---------- B2C Orders ---------- */
   async listB2COrders({ query = '', status = '', from = null, to = null } = {}) {
-    let list = await OrderService.listAll()
+    let list = await OrderService.listAll({ light: true })
     if (status) list = list.filter((o) => o.status === status)
     list = list.filter((o) => inRange(o.createdAt, from, to))
     if (query) {
@@ -416,7 +436,8 @@ export const AdminService = {
         (o) =>
           o.id.toLowerCase().includes(q) ||
           String(o.customerKey || '').toLowerCase().includes(q) ||
-          String(o.email || o.customerEmail || '').toLowerCase().includes(q),
+          String(o.email || o.customerEmail || '').toLowerCase().includes(q) ||
+          String(o.shippingAddress?.email || '').toLowerCase().includes(q),
       )
     }
     return list
@@ -678,7 +699,7 @@ export const AdminService = {
           }
           return data || []
         })(),
-        10000,
+        REMOTE_TIMEOUT_MS,
         [],
       )
       for (const row of invRows) {
@@ -814,12 +835,16 @@ export const AdminService = {
   async listCustomers({ query = '' } = {}) {
     let users = []
     if (import.meta.env.VITE_SUPABASE_URL) {
-      const { data: profiles } = await supabase
-        .from('profiles')
-        .select(
-          'id, email, first_name, last_name, phone, account_type, created_at',
-        )
-        .eq('account_type', 'b2c')
+      const { data: profiles } = await withTimeout(
+        Promise.resolve(
+          supabase
+            .from('profiles')
+            .select('id, email, first_name, last_name, phone, account_type, created_at')
+            .eq('account_type', 'b2c'),
+        ),
+        REMOTE_TIMEOUT_MS,
+        { data: [] },
+      )
       users = (profiles || []).map((p) => ({
         id: p.id,
         email: p.email,
@@ -876,12 +901,18 @@ export const AdminService = {
   async listCompanies({ query = '' } = {}) {
     let users = []
     if (import.meta.env.VITE_SUPABASE_URL) {
-      const { data: profiles } = await supabase
-        .from('profiles')
-        .select(
-          'id, email, company_name, contact_name, business_type, phone, address, city, postal_code, vat_id, account_type, created_at',
-        )
-        .eq('account_type', 'b2b')
+      const { data: profiles } = await withTimeout(
+        Promise.resolve(
+          supabase
+            .from('profiles')
+            .select(
+              'id, email, company_name, contact_name, business_type, phone, address, city, postal_code, vat_id, account_type, created_at',
+            )
+            .eq('account_type', 'b2b'),
+        ),
+        REMOTE_TIMEOUT_MS,
+        { data: [] },
+      )
       users = (profiles || []).map((p) => ({
         id: p.id,
         email: p.email,

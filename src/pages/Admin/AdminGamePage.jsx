@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
-import { subscribeLoad } from '../../lib/async'
+import { useAdminPageLoad } from './useAdminPageLoad'
 import { DataTable, Metrics, Modal, PageSkeleton, Status } from './AdminUi'
 
 function nameFromEmail(email) {
@@ -41,16 +41,25 @@ function AdminGamePage() {
   const [filter, setFilter] = useState('')
   const [selected, setSelected] = useState(null)
 
-  async function load() {
-    const next = await AdminService.getGameAdmin()
-    setData(next)
-    if (selected) {
-      const refreshed = next.participations.find((p) => p.customerKey === selected.customerKey)
-      setSelected(refreshed || null)
-    }
-  }
-
-  useEffect(() => subscribeLoad((cb) => AdminService.subscribe(cb), load), [])
+  useAdminPageLoad(
+    async () => {
+      const next = await AdminService.getGameAdmin()
+      setData(next)
+      if (selected) {
+        const refreshed = next.participations.find((p) => p.customerKey === selected.customerKey)
+        setSelected(refreshed || null)
+      }
+    },
+    [],
+    {
+      onFailsafe: () =>
+        setData((prev) => prev || {
+          config: { enabled: true },
+          participations: [],
+          stats: { attempts: 0, redeemed: 0, conversion: 0, avgDiscount: 0 },
+        }),
+    },
+  )
 
   const enabled = data?.config?.enabled !== false
   const maxDiscount = Number(data?.config?.maxDiscountPercent || 15)

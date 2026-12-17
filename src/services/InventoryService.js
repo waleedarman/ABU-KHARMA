@@ -117,7 +117,7 @@ export const InventoryService = {
           }
           return rows
         })(),
-        8000,
+        2000,
         null,
       )
       if (Array.isArray(data)) {

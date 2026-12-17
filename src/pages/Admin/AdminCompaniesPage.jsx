@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
-import { subscribeLoad } from '../../lib/async'
+import { useAdminPageLoad } from './useAdminPageLoad'
 import { DataTable, EmptyState, Modal, NoticeModal, PageSkeleton, Status, statusTone } from './AdminUi'
 
 function companyName(row) {
@@ -34,7 +34,6 @@ function AdminCompaniesPage() {
   const { t, formatDate, formatDateTime } = useAdminI18n()
   const [params, setParams] = useSearchParams()
   const [rows, setRows] = useState([])
-  const [ready, setReady] = useState(false)
   const [query, setQuery] = useState(params.get('q') || '')
   const [selected, setSelected] = useState(null)
   const [note, setNote] = useState('')
@@ -42,27 +41,21 @@ function AdminCompaniesPage() {
   const [notice, setNotice] = useState(null)
   const [busy, setBusy] = useState(false)
 
-  async function load() {
-    try {
-      const list = await AdminService.listCompanies({ query: '' })
-      setRows(list)
-      if (selected) {
-        setSelected(list.find((r) => r.businessKey === selected.businessKey) || null)
-      } else {
-        const q = params.get('q')
-        if (q) {
-          const found = list.find(
-            (r) => r.email === q || r.email?.includes(q) || r.companyName?.includes(q),
-          )
-          if (found) setSelected(found)
-        }
+  const ready = useAdminPageLoad(async () => {
+    const list = await AdminService.listCompanies({ query: '' })
+    setRows(list)
+    if (selected) {
+      setSelected(list.find((r) => r.businessKey === selected.businessKey) || null)
+    } else {
+      const q = params.get('q')
+      if (q) {
+        const found = list.find(
+          (r) => r.email === q || r.email?.includes(q) || r.companyName?.includes(q),
+        )
+        if (found) setSelected(found)
       }
-    } finally {
-      setReady(true)
     }
-  }
-
-  useEffect(() => subscribeLoad((cb) => AdminService.subscribe(cb), load), [])
+  })
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase()

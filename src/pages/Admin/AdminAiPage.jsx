@@ -13,7 +13,7 @@ import {
 import { getGroqReply } from '../../ai/groqChat'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
-import { subscribeLoad } from '../../lib/async'
+import { useAdminPageLoad } from './useAdminPageLoad'
 import { EmptyState, PageSkeleton, Tabs } from './AdminUi'
 
 function formatInline(text, keyPrefix) {
@@ -148,30 +148,40 @@ function AdminAiPage() {
   const threadRef = useRef(null)
   const inputRef = useRef(null)
 
-  useEffect(
-    () =>
-      subscribeLoad(
-        (cb) => AdminService.subscribe(cb),
-        async () => {
-          try {
-            setOverview(await AdminService.getOverview())
-          } catch (err) {
-            console.warn('[AdminAi] overview failed', err)
-            setOverview({
-              revenueTotal: 0,
-              revenueB2C: 0,
-              revenueB2B: 0,
-              ordersTotal: 0,
-              pendingB2B: 0,
-              lowStock: [],
-              chart: [],
-              recentOrders: [],
-              activity: [],
-            })
-          }
-        },
-      ),
+  useAdminPageLoad(
+    async () => {
+      try {
+        setOverview(await AdminService.getOverview())
+      } catch (err) {
+        console.warn('[AdminAi] overview failed', err)
+        setOverview({
+          revenueTotal: 0,
+          revenueB2C: 0,
+          revenueB2B: 0,
+          ordersTotal: 0,
+          pendingB2B: 0,
+          lowStock: [],
+          chart: [],
+          recentOrders: [],
+          activity: [],
+        })
+      }
+    },
     [],
+    {
+      onFailsafe: () =>
+        setOverview((prev) => prev || {
+          revenueTotal: 0,
+          revenueB2C: 0,
+          revenueB2B: 0,
+          ordersTotal: 0,
+          pendingB2B: 0,
+          lowStock: [],
+          chart: [],
+          recentOrders: [],
+          activity: [],
+        }),
+    },
   )
 
   useEffect(() => {

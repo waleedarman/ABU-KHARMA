@@ -1,10 +1,30 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
-import { subscribeLoad } from '../../lib/async'
+import { useAdminPageLoad } from './useAdminPageLoad'
 import { EmptyState, Metrics, Modal, PageSkeleton, Status, statusTone } from './AdminUi'
+
+const EMPTY_OVERVIEW = {
+  revenueTotal: 0,
+  revenueB2C: 0,
+  revenueB2B: 0,
+  ordersTotal: 0,
+  ordersB2C: 0,
+  ordersB2B: 0,
+  pendingB2B: 0,
+  customers: 0,
+  companies: 0,
+  inventoryUnits: 0,
+  outstandingPayments: 0,
+  bestVariant: '',
+  bestSize: '',
+  lowStock: [],
+  chart: [],
+  recentOrders: [],
+  activity: [],
+}
 
 function AdminOverviewPage() {
   const { t, tf, formatEuro, formatDateTime } = useAdminI18n()
@@ -14,45 +34,20 @@ function AdminOverviewPage() {
   const [metricModal, setMetricModal] = useState(null)
   const [chartTip, setChartTip] = useState(null)
 
-  useEffect(() => {
-    let alive = true
-    async function load() {
+  useAdminPageLoad(
+    async () => {
       const days = Number(range) || 30
       const from = Date.now() - days * 86400000
       try {
-        const overview = await AdminService.getOverview({ from })
-        if (alive) setData(overview)
+        setData(await AdminService.getOverview({ from }))
       } catch (err) {
         console.warn('[AdminOverview] getOverview failed', err)
-        if (alive) {
-          setData({
-            revenueTotal: 0,
-            revenueB2C: 0,
-            revenueB2B: 0,
-            ordersTotal: 0,
-            ordersB2C: 0,
-            ordersB2B: 0,
-            pendingB2B: 0,
-            customers: 0,
-            companies: 0,
-            inventoryUnits: 0,
-            outstandingPayments: 0,
-            bestVariant: '',
-            bestSize: '',
-            lowStock: [],
-            chart: [],
-            recentOrders: [],
-            activity: [],
-          })
-        }
+        setData(EMPTY_OVERVIEW)
       }
-    }
-    const stop = subscribeLoad((cb) => AdminService.subscribe(cb), load)
-    return () => {
-      alive = false
-      stop()
-    }
-  }, [range])
+    },
+    [range],
+    { onFailsafe: () => setData((prev) => prev || EMPTY_OVERVIEW) },
+  )
 
   const attention = useMemo(() => {
     if (!data) return []

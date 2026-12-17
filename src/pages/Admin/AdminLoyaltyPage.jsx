@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
-import { subscribeLoad } from '../../lib/async'
+import { useAdminPageLoad } from './useAdminPageLoad'
 import { DataTable, Modal, PageSkeleton, Status } from './AdminUi'
 
 function nameFromEmail(email) {
@@ -39,16 +39,18 @@ function AdminLoyaltyPage() {
   const [filter, setFilter] = useState('')
   const [selected, setSelected] = useState(null)
 
-  async function load() {
-    const next = await AdminService.getLoyaltyAdmin()
-    setData(next)
-    if (selected) {
-      const refreshed = next.customers.find((c) => c.email === selected.email)
-      setSelected(refreshed || null)
-    }
-  }
-
-  useEffect(() => subscribeLoad((cb) => AdminService.subscribe(cb), load), [])
+  useAdminPageLoad(
+    async () => {
+      const next = await AdminService.getLoyaltyAdmin()
+      setData(next)
+      if (selected) {
+        const refreshed = next.customers.find((c) => c.email === selected.email)
+        setSelected(refreshed || null)
+      }
+    },
+    [],
+    { onFailsafe: () => setData((prev) => prev || { config: {}, customers: [], milestone: 8 }) },
+  )
 
   const milestone = Number(data?.config?.freeBottleMilestone || 8)
   const discountAt = Number(data?.config?.discountMilestone || 5)

@@ -194,6 +194,7 @@ async function fetchCommercialRemote({ userId = null, orderId = null } = {}) {
       let query = supabase.from('commercial_orders').select('*').order('created_at', { ascending: false })
       if (userId) query = query.eq('user_id', userId)
       if (orderId) query = query.eq('id', orderId)
+      if (!orderId) query = query.limit(100)
       const { data, error } = await query
       if (error || !data) {
         if (error) console.warn('[CommercialOrderService] remote fetch failed', error.message)
@@ -201,7 +202,7 @@ async function fetchCommercialRemote({ userId = null, orderId = null } = {}) {
       }
       return data.map(mapCommercialRow)
     })(),
-    10000,
+    2000,
     [],
   )
 }
