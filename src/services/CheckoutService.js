@@ -6,12 +6,21 @@ import { InventoryService } from './InventoryService'
 import { LoyaltyService } from './LoyaltyService'
 import { OrderService } from './OrderService'
 import { RewardService } from './RewardService'
-import { getProductById, getSizeById, PRODUCT_SIZES } from '../data/products'
+import { getSizeById, PRODUCT_SIZES } from '../data/products'
 import { AuthService } from './AuthService'
+import { ProductService } from './ProductService'
 
 function sizeOf(product, sizeId) {
   if (product) return getSizeById(product, sizeId)
   return PRODUCT_SIZES.find((item) => item.id === sizeId) || PRODUCT_SIZES[1]
+}
+
+async function resolveProduct(productId) {
+  return (
+    (await ProductService.getByIdAsync(productId)) ||
+    ProductService.getTrustedById(productId) ||
+    ProductService.getById(productId)
+  )
 }
 
 export const CheckoutService = {
@@ -36,7 +45,8 @@ export const CheckoutService = {
       return CartService.getLines()
     }
     if (intent?.loyaltyReward) {
-      const product = getProductById(intent.productId || 'gefiltert')
+      const product = await resolveProduct(intent.productId || 'gefiltert')
+      if (!product) return []
       const size = sizeOf(product, PLATFORM.loyalty.freeBottleSizeId)
       return [
         {
@@ -57,7 +67,7 @@ export const CheckoutService = {
       ]
     }
     if (intent?.productId) {
-      const product = getProductById(intent.productId)
+      const product = await resolveProduct(intent.productId)
       if (!product) return []
       const size = sizeOf(product, intent.sizeId || product.defaultSizeId || '250')
       const qty = Math.max(1, Number(intent.qty) || 1)
@@ -126,7 +136,9 @@ export const CheckoutService = {
     simulateFailure = false,
   }) {
     const isMember = AuthService.isB2CLoggedIn()
-    const guest = !isMember && Boolean(guestEmail)
+    const remoteShop = Boolean(import.meta.env.VITE_SUPABASE_URL)
+    // Live Supabase shop: guests cannot place orders (must persist under auth.uid()).
+    const guest = !remoteShop && !isMember && Boolean(guestEmail)
 
     if (!isMember && !guest) return { ok: false, reason: 'auth' }
     if (guest && (intent?.loyaltyReward || redeemFreeBottle)) {

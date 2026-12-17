@@ -31,21 +31,35 @@ export function PageTransition({ children, className = '' }) {
         }
       }
 
-      if (prefersReducedMotion()) {
-        gsap.set(el, { clearProps: 'opacity,transform,filter' })
-        return
+      // Always start from a killable tween; never leave the route stuck invisible
+      // (React Strict Mode / fast navigation can interrupt mid-fade).
+      const reveal = () => {
+        gsap.set(el, { clearProps: 'opacity,visibility,transform,filter' })
       }
 
-      gsap.fromTo(
+      if (prefersReducedMotion()) {
+        reveal()
+        return reveal
+      }
+
+      const tween = gsap.fromTo(
         el,
-        { autoAlpha: 0, y: 12 },
+        { autoAlpha: 0.001, y: 8 },
         {
           autoAlpha: 1,
           y: 0,
-          duration: 0.38,
-          ease: 'power2.out',
+          duration: 0.42,
+          ease: 'sine.out',
+          overwrite: 'auto',
+          immediateRender: true,
+          onInterrupt: reveal,
         },
       )
+
+      return () => {
+        tween.kill()
+        reveal()
+      }
     },
     { scope: rootRef },
   )

@@ -234,24 +234,32 @@ function CommercialRequestPage() {
     setAddress(delivery)
     setSubmitting(true)
     const key = `req-${user.email}-${requestToken}`
-    const result = await CommercialOrderService.create(
-      {
-        items: lines,
-        deliveryAddress: delivery,
-        preferredDeliveryDate,
-        notes,
-        packagingNotes,
-        companyName: user.companyName,
-        contactName: user.contactName,
-        businessEmail: user.email,
-        phone: user.phone,
-        vatId: user.vatId,
-      },
-      { idempotencyKey: key },
-    )
+    let result
+    try {
+      result = await CommercialOrderService.create(
+        {
+          items: lines,
+          deliveryAddress: delivery,
+          preferredDeliveryDate,
+          notes,
+          packagingNotes,
+          companyName: user.companyName,
+          contactName: user.contactName,
+          businessEmail: user.email,
+          phone: user.phone,
+          vatId: user.vatId,
+        },
+        { idempotencyKey: key },
+      )
+    } catch (err) {
+      console.warn('[CommercialRequestPage] submit failed', err)
+      setSubmitting(false)
+      setError(t.b2bErrSubmit)
+      return
+    }
     setSubmitting(false)
-    if (!result.ok) {
-      setError(result.reason === 'moq' ? t.b2bErrMoq : t.b2bErrSubmit)
+    if (!result?.ok) {
+      setError(result?.reason === 'moq' ? t.b2bErrMoq : t.b2bErrSubmit)
       return
     }
     clearRequestDraft()

@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Gamepad2, Gift, Percent, ShoppingBag, Store, TreePine } from 'lucide-react'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminAuth, AdminService } from '../../services'
-import { LoadingState, NoticeModal } from './AdminUi'
+import { NoticeModal, PageSkeleton } from './AdminUi'
 
 const SECTIONS = ['store', 'loyalty', 'game', 'seasonal', 'profile', 'security']
 
@@ -187,7 +187,7 @@ function AdminSettingsPage() {
   }
 
   if (!settings) {
-    return <LoadingState title={t.loading} />
+    return <PageSkeleton variant="settings" />
   }
 
   return (

@@ -12,6 +12,8 @@ import { LoyaltyService } from './LoyaltyService'
 import { getDb, subscribeDb, updateDb } from './mockDb'
 import { OrderService } from './OrderService'
 import { PLATFORM, ORDER_STATUS, ORDER_STATUS_LABELS } from './platformConfig'
+import { supabase } from '../lib/supabaseClient'
+import { withTimeout } from '../lib/async'
 import {
   COMMERCIAL_STATUS,
   COMMERCIAL_STATUS_LABELS,
@@ -135,7 +137,20 @@ export function getCatalogProduct(id) {
 }
 
 export const AdminService = {
-  subscribe: subscribeDb,
+  /** Debounced mockDb subscription — avoids reload storms while a page is fetching. */
+  subscribe(callback) {
+    let timer = null
+    return subscribeDb(() => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        try {
+          callback()
+        } catch (err) {
+          console.warn('[AdminService.subscribe]', err)
+        }
+      }, 300)
+    })
+  },
 
   getSettings: getAdminSettings,
 
@@ -150,7 +165,52 @@ export const AdminService = {
       next = db.adminSettings
       return db
     })
+    if (import.meta.env.VITE_SUPABASE_URL && next) {
+      const { error } = await supabase
+        .from('platform_settings')
+        .upsert({
+          id: 'default',
+          store: next.store || {},
+          loyalty: next.loyalty || {},
+          game: next.game || {},
+          seasonal: next.seasonal || {},
+          low_stock_threshold: Number(next.lowStockThreshold) || 15,
+          updated_at: new Date().toISOString(),
+          updated_by: AdminAuth.getAdmin()?.userId || null,
+        })
+      if (error) console.warn('[AdminService] settings sync failed', error.message)
+      else {
+        await supabase.from('admin_activity').insert({
+          actor_id: AdminAuth.getAdmin()?.userId || null,
+          action: 'settings_updated',
+          entity_type: 'platform_settings',
+          entity_id: 'default',
+          detail: patch,
+        })
+      }
+    }
     return { ok: true, settings: next }
+  },
+
+  async loadRemoteSettings() {
+    if (!import.meta.env.VITE_SUPABASE_URL) return getAdminSettings()
+    const { data, error } = await supabase.from('platform_settings').select('*').eq('id', 'default').maybeSingle()
+    if (error || !data) return getAdminSettings()
+    let next = null
+    updateDb((db) => {
+      ensureAdminShape(db)
+      db.adminSettings = {
+        ...db.adminSettings,
+        store: { ...db.adminSettings.store, ...(data.store || {}) },
+        loyalty: { ...db.adminSettings.loyalty, ...(data.loyalty || {}) },
+        game: { ...db.adminSettings.game, ...(data.game || {}) },
+        seasonal: { ...db.adminSettings.seasonal, ...(data.seasonal || {}) },
+        lowStockThreshold: data.low_stock_threshold ?? db.adminSettings.lowStockThreshold,
+      }
+      next = db.adminSettings
+      return db
+    })
+    return next
   },
 
   async updateLoyaltyConfig(patch) {
@@ -174,11 +234,29 @@ export const AdminService = {
 
   /* ---------- Overview ---------- */
   async getOverview({ from = null, to = null } = {}) {
-    const b2c = (await OrderService.listAll()).filter((o) => inRange(o.createdAt, from, to))
-    const b2b = (await CommercialOrderService.listAll()).filter((o) => inRange(o.createdAt, from, to))
-    const users = authUsers()
-    const customers = Object.values(users).filter((u) => u.accountType === 'b2c')
-    const companies = Object.values(users).filter((u) => u.accountType === 'b2b')
+    const remote = Boolean(import.meta.env.VITE_SUPABASE_URL)
+    const [b2cAll, b2bAll, profilesRes, invRes] = await Promise.all([
+      OrderService.listAll(),
+      CommercialOrderService.listAll(),
+      remote ? supabase.from('profiles').select('id, account_type, email') : Promise.resolve({ data: null }),
+      remote
+        ? supabase.from('inventory').select('product_id, size_id, quantity')
+        : Promise.resolve({ data: null }),
+    ])
+
+    const b2c = (b2cAll || []).filter((o) => inRange(o.createdAt, from, to))
+    const b2b = (b2bAll || []).filter((o) => inRange(o.createdAt, from, to))
+
+    let customers = []
+    let companies = []
+    if (remote) {
+      customers = (profilesRes?.data || []).filter((u) => u.account_type === 'b2c')
+      companies = (profilesRes?.data || []).filter((u) => u.account_type === 'b2b')
+    } else {
+      const users = authUsers()
+      customers = Object.values(users).filter((u) => u.accountType === 'b2c')
+      companies = Object.values(users).filter((u) => u.accountType === 'b2b')
+    }
 
     const b2cRevenue = b2c
       .filter((o) => o.status !== ORDER_STATUS.CANCELLED)
@@ -191,13 +269,24 @@ export const AdminService = {
       (o) => o.status === COMMERCIAL_STATUS.RECEIVED || o.status === COMMERCIAL_STATUS.REVIEW,
     ).length
 
-    const inv = getDb().inventory || PLATFORM.inventory
     let units = 0
-    Object.values(inv || {}).forEach((sizes) => {
-      Object.values(sizes || {}).forEach((n) => {
-        units += Number(n) || 0
+    let inv = getDb().inventory || PLATFORM.inventory
+    if (remote) {
+      inv = {}
+      for (const row of invRes?.data || []) {
+        const pid = row.product_id
+        const size = String(row.size_id)
+        inv[pid] = inv[pid] || {}
+        inv[pid][size] = Number(row.quantity) || 0
+        units += Number(row.quantity) || 0
+      }
+    } else {
+      Object.values(inv || {}).forEach((sizes) => {
+        Object.values(sizes || {}).forEach((n) => {
+          units += Number(n) || 0
+        })
       })
-    })
+    }
 
     const sizeCounts = {}
     const variantCounts = {}
@@ -577,10 +666,40 @@ export const AdminService = {
   /* ---------- Inventory ---------- */
   async getInventory() {
     const threshold = getAdminSettings().lowStockThreshold || 15
+    const stockByProduct = {}
+
+    if (import.meta.env.VITE_SUPABASE_URL) {
+      const invRows = await withTimeout(
+        (async () => {
+          const { data, error } = await supabase.from('inventory').select('product_id, size_id, quantity')
+          if (error) {
+            console.warn('[AdminService] inventory fetch failed', error.message)
+            return []
+          }
+          return data || []
+        })(),
+        10000,
+        [],
+      )
+      for (const row of invRows) {
+        const pid = row.product_id
+        stockByProduct[pid] = stockByProduct[pid] || {}
+        stockByProduct[pid][String(row.size_id)] = Number(row.quantity) || 0
+      }
+    } else {
+      for (const product of PRODUCTS) {
+        const sizes = getSizesForProduct(product)
+        stockByProduct[product.id] = InventoryService.getStockMapSync(
+          product.id,
+          sizes.map((s) => s.id),
+        )
+      }
+    }
+
     const rows = []
     for (const product of PRODUCTS) {
       for (const size of getSizesForProduct(product)) {
-        const available = await InventoryService.getStock(product.id, size.id)
+        const available = Number(stockByProduct[product.id]?.[String(size.id)] ?? 0)
         rows.push({
           productId: product.id,
           name: product.name,
@@ -606,6 +725,54 @@ export const AdminService = {
     const change = Math.floor(Number(delta) || 0)
     if (!change) return { ok: false, reason: 'delta' }
     let nextStock = 0
+
+    if (import.meta.env.VITE_SUPABASE_URL) {
+      const current = await InventoryService.getStock(productId, size)
+      nextStock = Math.max(0, current + change)
+      const applied = nextStock - current
+      if (!applied) return { ok: false, reason: 'delta' }
+      if (applied > 0) {
+        const result = await InventoryService.addStock([
+          { productId, sizeId: size, qty: applied },
+        ])
+        if (!result.ok) return { ok: false, reason: result.error || 'stock' }
+      } else {
+        const result = await InventoryService.reserve([
+          { productId, sizeId: size, qty: Math.abs(applied) },
+        ])
+        if (!result.ok) return { ok: false, reason: 'stock', issues: result.issues }
+      }
+      updateDb((db) => {
+        ensureAdminShape(db)
+        db.inventoryMovements = [
+          {
+            id: `mov-${Date.now()}`,
+            at: Date.now(),
+            productId,
+            sizeId: size,
+            delta: applied,
+            resultingStock: nextStock,
+            note,
+            actor: actorName(),
+          },
+          ...(db.inventoryMovements || []),
+        ].slice(0, 200)
+        logActivity(db, {
+          type: 'inventory',
+          message: `Bestand ${productId}/${size}: ${applied > 0 ? '+' : ''}${applied}`,
+        })
+        if (nextStock <= (db.adminSettings.lowStockThreshold || 15)) {
+          pushNotification(db, {
+            type: 'low-stock',
+            title: 'Niedriger Bestand',
+            text: `${productId} ${size} ml → ${nextStock}`,
+          })
+        }
+        return db
+      })
+      return { ok: true, stock: nextStock }
+    }
+
     updateDb((db) => {
       ensureAdminShape(db)
       const inv = db.inventory || structuredClone(PLATFORM.inventory)
@@ -645,16 +812,42 @@ export const AdminService = {
 
   /* ---------- Customers / Companies ---------- */
   async listCustomers({ query = '' } = {}) {
-    const users = Object.values(authUsers()).filter((u) => u.accountType === 'b2c')
+    let users = []
+    if (import.meta.env.VITE_SUPABASE_URL) {
+      const { data: profiles } = await supabase
+        .from('profiles')
+        .select(
+          'id, email, first_name, last_name, phone, account_type, created_at',
+        )
+        .eq('account_type', 'b2c')
+      users = (profiles || []).map((p) => ({
+        id: p.id,
+        email: p.email,
+        firstName: p.first_name,
+        lastName: p.last_name,
+        phone: p.phone,
+        createdAt: p.created_at ? new Date(p.created_at).getTime() : 0,
+        accountType: 'b2c',
+      }))
+    } else {
+      users = Object.values(authUsers()).filter((u) => u.accountType === 'b2c')
+    }
     const orders = await OrderService.listAll()
     let rows = users.map((u) => {
-      const key = `b2c:${String(u.email).toLowerCase()}`
-      const theirs = orders.filter((o) => o.customerKey === key)
+      const emailKey = `b2c:${String(u.email).toLowerCase()}`
+      const uidKey = u.id ? `uid:${u.id}` : null
+      const key = uidKey || emailKey
+      const theirs = orders.filter(
+        (o) => o.customerKey === emailKey || (uidKey && o.customerKey === uidKey),
+      )
       const spent = theirs
         .filter((o) => o.status !== ORDER_STATUS.CANCELLED)
         .reduce((s, o) => s + Number(o.totalValue || 0), 0)
-      const loyalty = LoyaltyService.getState(key)
-      const game = getDb().game?.[key] || null
+      const loyalty =
+        LoyaltyService.getState(key) ||
+        (uidKey ? LoyaltyService.getState(emailKey) : null) ||
+        LoyaltyService.getState(emailKey)
+      const game = getDb().game?.[key] || getDb().game?.[emailKey] || null
       return {
         email: u.email,
         firstName: u.firstName,
@@ -681,12 +874,41 @@ export const AdminService = {
   },
 
   async listCompanies({ query = '' } = {}) {
-    const users = Object.values(authUsers()).filter((u) => u.accountType === 'b2b')
+    let users = []
+    if (import.meta.env.VITE_SUPABASE_URL) {
+      const { data: profiles } = await supabase
+        .from('profiles')
+        .select(
+          'id, email, company_name, contact_name, business_type, phone, address, city, postal_code, vat_id, account_type, created_at',
+        )
+        .eq('account_type', 'b2b')
+      users = (profiles || []).map((p) => ({
+        id: p.id,
+        email: p.email,
+        companyName: p.company_name,
+        contactName: p.contact_name,
+        businessType: p.business_type,
+        phone: p.phone,
+        address: p.address,
+        city: p.city,
+        postalCode: p.postal_code,
+        vatId: p.vat_id,
+        createdAt: p.created_at ? new Date(p.created_at).getTime() : 0,
+        accountStatus: 'aktiv',
+        accountType: 'b2b',
+      }))
+    } else {
+      users = Object.values(authUsers()).filter((u) => u.accountType === 'b2b')
+    }
     const orders = await CommercialOrderService.listAll()
     let rows = users.map((u) => {
-      const key = `b2b:${String(u.email).toLowerCase()}`
-      const theirs = orders.filter((o) => o.businessKey === key)
-      const notes = getDb().companyNotes?.[key] || []
+      const emailKey = `b2b:${String(u.email).toLowerCase()}`
+      const uidKey = u.id ? `uid:${u.id}` : null
+      const key = uidKey || emailKey
+      const theirs = orders.filter(
+        (o) => o.businessKey === emailKey || (uidKey && o.businessKey === uidKey),
+      )
+      const notes = getDb().companyNotes?.[key] || getDb().companyNotes?.[emailKey] || []
       return {
         email: u.email,
         companyName: u.companyName,

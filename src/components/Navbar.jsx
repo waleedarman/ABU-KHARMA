@@ -54,8 +54,9 @@ function Navbar() {
   const navigate = useNavigate()
   const { lang, setLang, t, isRtl } = useLanguage()
   const { isChristmas } = useSeasonalTheme()
-  const session = useMemo(() => getSession(), [pathname])
-  const user = useMemo(() => getCurrentUser(), [pathname])
+  const [authTick, setAuthTick] = useState(0)
+  const session = useMemo(() => getSession(), [pathname, authTick])
+  const user = useMemo(() => getCurrentUser(), [pathname, authTick])
   const b2c = isB2CLoggedIn()
   const b2b = isB2BLoggedIn()
   const loggedIn = b2c || b2b
@@ -66,6 +67,12 @@ function Navbar() {
   const [cartCount, setCartCount] = useState(() => getCartCount())
   const rootRef = useRef(null)
   const onHome = pathname === '/' || pathname === '/unsere-geschichte'
+
+  useEffect(() => {
+    const refresh = () => setAuthTick((n) => n + 1)
+    window.addEventListener('abu-kharma-auth-change', refresh)
+    return () => window.removeEventListener('abu-kharma-auth-change', refresh)
+  }, [])
 
   const links = useMemo(
     () => [

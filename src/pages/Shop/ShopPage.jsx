@@ -26,12 +26,15 @@ function ShopPage() {
   const discoverLabel = (t.shopDiscover || '').replace(/\s*[→←]\s*$/u, '').trim()
   const [params, setParams] = useSearchParams()
   const query = (params.get('q') || '').trim().toLowerCase()
-  const [products, setProducts] = useState(() => ProductService.list())
+  const [products, setProducts] = useState(() => ProductService.listTrusted())
+  const [catalogReady, setCatalogReady] = useState(
+    () => ProductService.listTrusted().length > 0 || !ProductService.usesRemote(),
+  )
 
   useEffect(() => {
     let alive = true
     async function load() {
-      const list = ProductService.list()
+      const list = await ProductService.listAsync()
       const withStock = await Promise.all(
         list.map(async (product) => {
           const stocked = await ProductService.withStock(product.id)
@@ -44,7 +47,9 @@ function ShopPage() {
           }
         }),
       )
-      if (alive) setProducts(withStock)
+      if (!alive) return
+      setProducts(withStock)
+      setCatalogReady(true)
     }
     load()
     return InventoryService.subscribe ? InventoryService.subscribe(() => load()) : undefined
@@ -95,7 +100,9 @@ function ShopPage() {
       </section>
 
       <section className="ak-shop-collection" aria-label={t.shopCatalogAria}>
-        {filtered.length === 0 ? (
+        {!catalogReady && filtered.length === 0 ? (
+          <p className="ak-shop-collection__empty">{t.pdpCheckingStock || '…'}</p>
+        ) : filtered.length === 0 ? (
           <p className="ak-shop-collection__empty">{t.shopEmpty}</p>
         ) : (
           <ul className="ak-shop-collection__grid">

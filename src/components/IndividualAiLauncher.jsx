@@ -4,7 +4,17 @@ import { useLanguage } from '../i18n/LanguageContext'
 import { useSeasonalTheme } from '../seasonal/SeasonalThemeContext.js'
 import './IndividualAiLauncher.css'
 
-const excludedPaths = ['/bestellung', '/admin', '/unternehmen', '/anmelden', '/registrieren', '/passwort-', '/konto-auswaehlen', '/willkommensspiel']
+const excludedPaths = [
+  '/bestellung',
+  '/admin',
+  '/unternehmen',
+  '/anmelden',
+  '/registrieren',
+  '/passwort-',
+  '/konto-auswaehlen',
+  '/willkommensspiel',
+  '/ki-assistent',
+]
 
 function AssistantMark() {
   return (

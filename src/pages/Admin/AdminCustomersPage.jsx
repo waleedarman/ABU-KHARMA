@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
-import { DataTable, Modal, Status, statusTone } from './AdminUi'
+import { subscribeLoad } from '../../lib/async'
+import { DataTable, Modal, PageSkeleton, Status, statusTone } from './AdminUi'
 
 function nameFromEmail(email) {
   const local = String(email || '').split('@')[0]
@@ -44,24 +45,26 @@ function AdminCustomersPage() {
   const { t, tf, formatEuro, formatDate } = useAdminI18n()
   const [params, setParams] = useSearchParams()
   const [rows, setRows] = useState([])
+  const [ready, setReady] = useState(false)
   const [query, setQuery] = useState(params.get('q') || '')
   const [filter, setFilter] = useState('')
   const [selected, setSelected] = useState(null)
 
   async function load() {
-    const list = await AdminService.listCustomers({ query: '' })
-    setRows(list)
-    const q = params.get('q')
-    if (q) {
-      const found = list.find((r) => r.email === q || r.email?.includes(q))
-      if (found) setSelected(found)
+    try {
+      const list = await AdminService.listCustomers({ query: '' })
+      setRows(list)
+      const q = params.get('q')
+      if (q) {
+        const found = list.find((r) => r.email === q || r.email?.includes(q))
+        if (found) setSelected(found)
+      }
+    } finally {
+      setReady(true)
     }
   }
 
-  useEffect(() => {
-    load()
-    return AdminService.subscribe(() => load())
-  }, [])
+  useEffect(() => subscribeLoad((cb) => AdminService.subscribe(cb), load), [])
 
   const filterTabs = useMemo(
     () => [
@@ -141,6 +144,10 @@ function AdminCustomersPage() {
       render: (row) => <Status tone={statusTone(row.status)}>{statusLabel(t, row.status)}</Status>,
     },
   ]
+
+  if (!ready) {
+    return <PageSkeleton variant="table" rows={7} columns={5} tabs={3} />
+  }
 
   return (
     <div className="ak-admin-orders">

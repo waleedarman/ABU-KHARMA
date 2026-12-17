@@ -6,6 +6,7 @@ import stampsIcon from '@ak-loyalty/status-stamps-icon.png'
 import giftIcon from '@ak-loyalty/status-gift-icon.png'
 import { STAMP_SLOTS, SCENE_ASPECT } from '../../loyalty/stampAssets'
 import { AuthService, LoyaltyService } from '../../services'
+import { useAuthReady } from '../../auth/useAuthReady'
 import { useLanguage } from '../../i18n/LanguageContext'
 import './LoyaltyPage.css'
 
@@ -29,16 +30,27 @@ function LoyaltyPage() {
   const { t, tf, isRtl } = useLanguage()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const loggedIn = AuthService.isB2CLoggedIn()
-  const [loyalty, setLoyalty] = useState(() => (loggedIn ? LoyaltyService.getState() : null))
+  const { ready: authReady, isB2C } = useAuthReady()
+  const loggedIn = isB2C
+  const [loyalty, setLoyalty] = useState(null)
   const [animatingIds, setAnimatingIds] = useState([])
-  const prevVisible = useRef(loggedIn ? LoyaltyService.getVisibleStampCount() : 0)
+  const prevVisible = useRef(0)
 
   useEffect(() => {
-    if (!loggedIn) return undefined
-    setLoyalty(LoyaltyService.getState())
-    return LoyaltyService.subscribe(() => setLoyalty(LoyaltyService.getState()))
-  }, [loggedIn])
+    if (!authReady || !loggedIn) return undefined
+    let alive = true
+    LoyaltyService.getStateAsync().then((state) => {
+      if (alive) {
+        setLoyalty(state)
+        prevVisible.current = LoyaltyService.getVisibleStampCount(state)
+      }
+    })
+    return LoyaltyService.subscribe(() => {
+      LoyaltyService.getStateAsync().then((state) => {
+        if (alive) setLoyalty(state)
+      })
+    })
+  }, [authReady, loggedIn])
 
   useEffect(() => {
     if (!loggedIn) return undefined
@@ -54,10 +66,11 @@ function LoyaltyPage() {
 
   const loyaltyCfg = LoyaltyService.getConfig()
   const milestone = loyaltyCfg.freeBottleMilestone
-  const visible = loggedIn ? LoyaltyService.getVisibleStampCount(loyalty) : 0
-  const ready = loggedIn ? LoyaltyService.isFreeBottleReady(loyalty) : false
+  const loyaltyState = loyalty || LoyaltyService.getState()
+  const visible = loggedIn ? LoyaltyService.getVisibleStampCount(loyaltyState) : 0
+  const ready = loggedIn ? LoyaltyService.isFreeBottleReady(loyaltyState) : false
   const remaining = Math.max(0, milestone - visible)
-  const discountUnlocked = Boolean(loyalty?.rewards?.discountUnlocked)
+  const discountUnlocked = Boolean(loyaltyState?.rewards?.discountUnlocked)
 
   useEffect(() => {
     if (visible > prevVisible.current) {
@@ -100,6 +113,10 @@ function LoyaltyPage() {
         loyaltyReward: true,
       },
     })
+  }
+
+  if (!authReady) {
+    return <main className="ak-loyalty" dir={isRtl ? 'rtl' : 'ltr'} aria-busy="true" />
   }
 
   if (!loggedIn) {

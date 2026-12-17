@@ -26,15 +26,55 @@ function AccordionItem({ id, title, openId, setOpenId, children }) {
   )
 }
 
+/** Trusted stock only: last server cache, or offline seed. Never PLATFORM when remote is on. */
+function trustedStockForProduct(product) {
+  if (!product?.id) return { map: {}, ready: false }
+  const cached = InventoryService.getCachedStockMap(product.id)
+  if (cached) return { map: cached, ready: true }
+  if (InventoryService.usesRemote()) return { map: {}, ready: false }
+  const sizes = getSizesForProduct(product)
+  return {
+    map: InventoryService.getStockMapSync(
+      product.id,
+      sizes.map((s) => s.id),
+    ),
+    ready: true,
+  }
+}
+
+function bootProduct(slug) {
+  const product = ProductService.getTrustedBySlug(slug)
+  if (!product) {
+    return {
+      product: null,
+      stockBySize: {},
+      stockReady: false,
+      waiting: ProductService.usesRemote(),
+    }
+  }
+  const stock = trustedStockForProduct(product)
+  return {
+    product,
+    stockBySize: stock.map,
+    stockReady: stock.ready,
+    waiting: false,
+  }
+}
+
 function ProductDetailPage() {
   const { slug } = useParams()
   const navigate = useNavigate()
   const { t, tf, isRtl } = useLanguage()
   const { isChristmas } = useSeasonalTheme()
-  const [product, setProduct] = useState(() => ProductService.getBySlug(slug))
-  const [stockBySize, setStockBySize] = useState({})
+  const [boot] = useState(() => bootProduct(slug))
+  const [product, setProduct] = useState(() => boot.product)
+  const [stockBySize, setStockBySize] = useState(() => boot.stockBySize)
+  const [stockReady, setStockReady] = useState(() => boot.stockReady)
+  const [waiting, setWaiting] = useState(() => boot.waiting)
+  const [notFound, setNotFound] = useState(false)
 
   const [qty, setQty] = useState(1)
+  const [qtyWarn, setQtyWarn] = useState('')
   const [sizeId, setSizeId] = useState('250')
   const [imageIndex, setImageIndex] = useState(0)
   const [zoomOpen, setZoomOpen] = useState(false)
@@ -45,32 +85,96 @@ function ProductDetailPage() {
   const sizes = useMemo(() => getSizesForProduct(product), [product])
   const size = getSizeById(product, sizeId)
   const stock = Number(stockBySize[sizeId] ?? 0)
-  const inStock = stock > 0 && product?.active !== false
+  const maxQty = stockReady ? Math.max(0, stock) : 99
+  const inStock = stockReady && stock > 0 && product?.active !== false
   const showSizePicker = sizes.length > 1
   const displayName = (product?.nameKey && t[product.nameKey]) || product?.name
-  const displayBlurb = product?.blurb
+  const displayBlurb =
+    (product?.shortDescKey && t[product.shortDescKey]) || product?.blurb || product?.shortDesc || ''
 
   useEffect(() => {
     let alive = true
-    async function load() {
-      const next = ProductService.getBySlug(slug)
-      if (!alive) return
-      setProduct(next)
-      if (!next) return
-      const stocked = await ProductService.withStock(next.id)
-      if (alive && stocked?.stock) setStockBySize(stocked.stock)
+    const trusted = ProductService.getTrustedBySlug(slug)
+    if (trusted) {
+      setProduct(trusted)
+      const stock = trustedStockForProduct(trusted)
+      setStockBySize(stock.map)
+      setStockReady(stock.ready)
+      setWaiting(false)
+      setNotFound(false)
+    } else if (ProductService.usesRemote()) {
+      setProduct(null)
+      setStockBySize({})
+      setStockReady(false)
+      setWaiting(true)
+      setNotFound(false)
     }
+
+    async function load() {
+      const next = await ProductService.getBySlugAsync(slug)
+      if (!alive) return
+
+      if (!next) {
+        setProduct(null)
+        setStockBySize({})
+        setStockReady(true)
+        setWaiting(false)
+        setNotFound(true)
+        return
+      }
+
+      setProduct((prev) => ({
+        ...next,
+        // Keep local media / i18n keys stable; commercial fields come from `next`
+        photo: prev?.photo || next.photo,
+        gallery: prev?.gallery?.length ? prev.gallery : next.gallery,
+        nameKey: prev?.nameKey || next.nameKey,
+        shortDescKey: prev?.shortDescKey || next.shortDescKey,
+      }))
+      setWaiting(false)
+      setNotFound(false)
+
+      const stocked = await ProductService.withStock(next.id)
+      if (!alive) return
+      const freshStock = stocked?.stock
+      if (freshStock) {
+        setStockBySize((prev) => {
+          const keys = new Set([...Object.keys(prev), ...Object.keys(freshStock)])
+          const same = [...keys].every((k) => Number(prev[k] ?? 0) === Number(freshStock[k] ?? 0))
+          return same ? prev : freshStock
+        })
+        setStockReady(true)
+      } else if (!InventoryService.usesRemote()) {
+        const offline = trustedStockForProduct(next)
+        setStockBySize(offline.map)
+        setStockReady(true)
+      }
+    }
+
     load()
-    return InventoryService.subscribe(() => load())
+    return InventoryService.subscribe(() => {
+      if (!alive) return
+      load()
+    })
   }, [slug])
 
   useEffect(() => {
     setImageIndex(0)
     setQty(1)
+    setQtyWarn('')
     setSizeId(product?.defaultSizeId || getSizesForProduct(product)[0]?.id || '250')
     setOpenAcc(null)
     setCartNote('')
   }, [product?.id])
+
+  useEffect(() => {
+    if (!stockReady) return
+    setQty((current) => {
+      if (stock <= 0) return 1
+      return Math.min(Math.max(1, current), stock)
+    })
+    setQtyWarn('')
+  }, [sizeId, stock, stockReady])
 
   useEffect(() => {
     if (!zoomOpen) return undefined
@@ -87,26 +191,80 @@ function ProductDetailPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [zoomOpen, gallery.length])
 
-  if (!product) return <Navigate to="/shop" replace />
+  if (waiting) {
+    return (
+      <main className="ak-pdp" dir={isRtl ? 'rtl' : 'ltr'}>
+        <div className="ak-pdp__wrap">
+          <p className="ak-pdp__stock" aria-live="polite">
+            {t.pdpCheckingStock || '…'}
+          </p>
+        </div>
+      </main>
+    )
+  }
+
+  if (notFound || !product) return <Navigate to="/shop" replace />
+
+  function applyQty(raw) {
+    const parsed = Number(raw)
+    if (!Number.isFinite(parsed)) {
+      setQty(1)
+      setQtyWarn(t.pdpQtyMinWarn)
+      return
+    }
+    const next = Math.floor(parsed)
+    if (next < 1) {
+      setQty(1)
+      setQtyWarn(t.pdpQtyMinWarn)
+      return
+    }
+    if (stockReady && next > maxQty) {
+      setQty(Math.max(1, maxQty))
+      setQtyWarn(tf('pdpQtyMaxWarn', { n: String(maxQty) }))
+      return
+    }
+    setQtyWarn('')
+    setQty(next)
+  }
 
   function changeQty(delta) {
-    setQty((value) => Math.max(1, Math.min(stock || 99, Math.min(99, value + delta))))
+    applyQty(qty + delta)
   }
 
   function handleAddToCart() {
     if (!inStock) return
-    const capped = Math.min(qty, stock)
-    CartService.add(product.id, capped, size.id)
-    setCartNote(tf('pdpCartAdded', { qty: String(capped) }))
+    if (qty < 1) {
+      setQty(1)
+      setQtyWarn(t.pdpQtyMinWarn)
+      return
+    }
+    if (qty > stock) {
+      setQty(stock)
+      setQtyWarn(tf('pdpQtyMaxWarn', { n: String(stock) }))
+      return
+    }
+    CartService.add(product.id, qty, size.id)
+    setCartNote(tf('pdpCartAdded', { qty: String(qty) }))
+    setQtyWarn('')
     window.setTimeout(() => setCartNote(''), 2200)
   }
 
   function goCheckout() {
     if (!inStock) return
+    if (qty < 1) {
+      setQty(1)
+      setQtyWarn(t.pdpQtyMinWarn)
+      return
+    }
+    if (qty > stock) {
+      setQty(stock)
+      setQtyWarn(tf('pdpQtyMaxWarn', { n: String(stock) }))
+      return
+    }
     const checkout = {
       productId: product.id,
       slug: product.slug,
-      qty: Math.min(qty, stock),
+      qty,
       sizeId: size.id,
       sizeLabel: size.label,
       price: size.price,
@@ -167,13 +325,15 @@ function ProductDetailPage() {
             <p className="ak-pdp__badge">{product.badge}</p>
             {isChristmas && <p className="ak-seasonal-product-badge ak-seasonal-product-badge--detail">{t.seasonalProductBadge}</p>}
             <h1 className="ak-pdp__title">{displayName}</h1>
-            <p className="ak-pdp__price">{size.price}</p>
-            <p className="ak-pdp__stock">
-              {inStock
-                ? tf('pdpStockLeft', { n: String(stock) }) || `${t.pdpInStock} (${stock})`
-                : t.pdpOutOfStock || t.pdpInStock}
+            <p className="ak-pdp__price">{size?.price || '…'}</p>
+            <p className="ak-pdp__stock" aria-live="polite">
+              {!stockReady
+                ? t.pdpCheckingStock || '…'
+                : inStock
+                  ? tf('pdpStockLeft', { n: String(stock) }) || `${t.pdpInStock} (${stock})`
+                  : t.pdpOutOfStock || t.pdpInStock}
             </p>
-            <p className="ak-pdp__lead">{displayBlurb}</p>
+            {displayBlurb ? <p className="ak-pdp__lead">{displayBlurb}</p> : null}
 
             {showSizePicker ? (
               <div className="ak-pdp__field">
@@ -188,7 +348,7 @@ function ProductDetailPage() {
                         className={`ak-pdp__size${sizeId === option.id ? ' is-active' : ''}`}
                         onClick={() => setSizeId(option.id)}
                         aria-pressed={sizeId === option.id}
-                        disabled={optionStock <= 0}
+                        disabled={stockReady && optionStock <= 0}
                       >
                         {option.label}
                       </button>
@@ -202,25 +362,41 @@ function ProductDetailPage() {
 
             <div className="ak-pdp__field">
               <span className="ak-pdp__label">{t.pdpQty}</span>
-              <div className="ak-pdp__qty" aria-label={t.pdpQty}>
-                <button type="button" onClick={() => changeQty(-1)} aria-label="−">
+              <div className={`ak-pdp__qty${qtyWarn ? ' has-warn' : ''}`} aria-label={t.pdpQty}>
+                <button
+                  type="button"
+                  onClick={() => changeQty(-1)}
+                  aria-label="−"
+                  disabled={!inStock || qty <= 1}
+                >
                   −
                 </button>
                 <input
                   type="number"
                   min={1}
-                  max={99}
+                  max={Math.max(1, maxQty)}
                   value={qty}
-                  onChange={(event) => {
-                    const next = Number(event.target.value)
-                    if (Number.isFinite(next)) setQty(Math.max(1, Math.min(99, next)))
-                  }}
+                  disabled={!inStock}
+                  onChange={(event) => applyQty(event.target.value)}
+                  onBlur={(event) => applyQty(event.target.value || 1)}
                   aria-label={t.pdpQty}
+                  aria-invalid={Boolean(qtyWarn)}
+                  aria-describedby={qtyWarn ? 'ak-pdp-qty-warn' : undefined}
                 />
-                <button type="button" onClick={() => changeQty(1)} aria-label="+">
+                <button
+                  type="button"
+                  onClick={() => changeQty(1)}
+                  aria-label="+"
+                  disabled={!inStock || (stockReady && qty >= maxQty)}
+                >
                   +
                 </button>
               </div>
+              {qtyWarn ? (
+                <p id="ak-pdp-qty-warn" className="ak-pdp__qty-warn" role="alert">
+                  {qtyWarn}
+                </p>
+              ) : null}
             </div>
 
             <div className="ak-pdp__actions">

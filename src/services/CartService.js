@@ -1,7 +1,8 @@
-import { getProductById, getSizeById, PRODUCT_SIZES } from '../data/products'
+import { getSizeById, PRODUCT_SIZES } from '../data/products'
 import * as cart from '../shop/cart'
 import { PLATFORM } from './platformConfig'
 import { InventoryService } from './InventoryService'
+import { ProductService } from './ProductService'
 import { GameService } from './GameService'
 import { LoyaltyService } from './LoyaltyService'
 import { RewardService } from './RewardService'
@@ -21,11 +22,15 @@ export const CartService = {
   clear: () => cart.clearCart(),
 
   async getLines() {
+    await ProductService.listAsync()
     const lines = []
     for (const item of cart.getCart()) {
-      const product = getProductById(item.id)
+      const product =
+        (await ProductService.getByIdAsync(item.id)) ||
+        ProductService.getTrustedById(item.id) ||
+        ProductService.getById(item.id)
       if (!product) continue
-      const size = sizeOf(item.sizeId)
+      const size = sizeOf(product, item.sizeId)
       const availability = await InventoryService.getAvailability(product.id, size.id, item.qty)
       lines.push({
         productId: product.id,

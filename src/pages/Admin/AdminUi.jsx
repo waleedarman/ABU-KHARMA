@@ -378,21 +378,233 @@ export function EmptyState({ title, description }) {
   )
 }
 
-export function LoadingState({ title, description }) {
-  const { t } = useAdminI18n()
+function SkelBar({ width = '100%', height = 12, radius = 6, className = '' }) {
   return (
-    <div className="ak-admin-surface">
-      <div className="ak-admin-surface__body">
-        <div className="ak-admin-skeleton" aria-busy="true" aria-live="polite">
-          <div className="ak-admin-skeleton__bar" style={{ width: '40%' }} />
-          <div className="ak-admin-skeleton__bar" style={{ width: '72%' }} />
-          <div className="ak-admin-skeleton__bar" style={{ width: '56%' }} />
+    <span
+      className={`ak-admin-skeleton__bar ${className}`.trim()}
+      style={{ width, height, borderRadius: radius }}
+      aria-hidden="true"
+    />
+  )
+}
+
+function SkelMetrics({ count = 4 }) {
+  return (
+    <div className="ak-admin-metrics">
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="ak-admin-metric ak-admin-dash-skel__metric">
+          <div className="ak-admin-metric__copy">
+            <SkelBar width="42%" />
+            <SkelBar width="58%" height={22} />
+            <SkelBar width="70%" height={10} />
+          </div>
         </div>
-        <p className="ak-admin-note" style={{ marginTop: 14 }}>
-          {title || t.adminLoadingTitle || t.adminDashLoading}
-          {description ? ` — ${description}` : ''}
-        </p>
+      ))}
+    </div>
+  )
+}
+
+function SkelTable({ rows = 8, columns = 5 }) {
+  const widths = ['18%', '22%', '16%', '14%', '12%', '18%', '10%']
+  return (
+    <section className="ak-admin-surface ak-admin-page-skel__table">
+      <div className="ak-admin-page-skel__thead">
+        {Array.from({ length: columns }, (_, i) => (
+          <SkelBar key={i} width={widths[i % widths.length]} height={10} />
+        ))}
       </div>
+      <div className="ak-admin-page-skel__tbody">
+        {Array.from({ length: rows }, (_, r) => (
+          <div key={r} className="ak-admin-page-skel__tr">
+            {Array.from({ length: columns }, (_, c) => (
+              <SkelBar
+                key={c}
+                width={widths[(c + r) % widths.length]}
+                height={c === columns - 1 ? 22 : 12}
+                radius={c === columns - 1 ? 999 : 6}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function SkelToolbar({ tabs = 4 }) {
+  return (
+    <div className="ak-admin-page-skel__toolbar">
+      <SkelBar width={220} height={40} radius={12} className="ak-admin-page-skel__search" />
+      <div className="ak-admin-page-skel__tabs">
+        {Array.from({ length: tabs }, (_, i) => (
+          <SkelBar key={i} width={88 + (i % 3) * 12} height={34} radius={999} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Layout-matched skeleton for the admin dashboard (metrics + chart + lists). */
+export function DashboardSkeleton() {
+  return (
+    <div className="ak-admin-dash ak-admin-dash--skel" aria-busy="true" aria-live="polite">
+      <div className="ak-admin__page-actions ak-admin-dash-skel__actions">
+        <SkelBar width={132} height={36} radius={10} />
+      </div>
+
+      <SkelMetrics count={4} />
+
+      <div className="ak-admin-dash-row">
+        <section className="ak-admin-surface">
+          <div className="ak-admin-surface__head">
+            <SkelBar width={140} height={16} />
+            <SkelBar width={88} height={12} />
+          </div>
+          <div className="ak-admin-surface__body">
+            <div className="ak-admin-dash-skel__chart" aria-hidden="true">
+              {[40, 70, 55, 85, 45, 62, 78, 50].map((h, i) => (
+                <SkelBar key={i} width="100%" height={`${h}%`} radius={8} className="ak-admin-dash-skel__bar-col" />
+              ))}
+            </div>
+          </div>
+        </section>
+        <section className="ak-admin-surface">
+          <div className="ak-admin-surface__head">
+            <SkelBar width={120} height={16} />
+          </div>
+          <div className="ak-admin-surface__body ak-admin-dash-skel__best">
+            <SkelBar width="48%" height={12} />
+            <SkelBar width="64%" height={28} />
+            <SkelBar width="80%" height={12} />
+            <SkelBar width="72%" height={12} />
+          </div>
+        </section>
+      </div>
+
+      <div className="ak-admin-split">
+        <section className="ak-admin-surface">
+          <div className="ak-admin-surface__head">
+            <SkelBar width={130} height={16} />
+            <SkelBar width={56} height={12} />
+          </div>
+          <div className="ak-admin-order-list ak-admin-dash-skel__list">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div key={i} className="ak-admin-order-card ak-admin-dash-skel__row">
+                <div style={{ flex: 1, display: 'grid', gap: 8 }}>
+                  <SkelBar width="46%" />
+                  <SkelBar width="62%" height={10} />
+                </div>
+                <SkelBar width={72} height={22} radius={999} />
+              </div>
+            ))}
+          </div>
+        </section>
+        <div className="ak-admin-stack">
+          {[0, 1].map((block) => (
+            <section key={block} className="ak-admin-surface">
+              <div className="ak-admin-surface__head">
+                <SkelBar width={110} height={16} />
+              </div>
+              <div className="ak-admin-surface__body ak-admin-dash-skel__list">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="ak-admin-dash-skel__line">
+                    <SkelBar width={`${58 + i * 8}%`} />
+                    <SkelBar width={64} height={12} />
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Shared admin page skeletons.
+ * variant: table | metrics-table | settings | ai | dashboard
+ */
+export function PageSkeleton({ variant = 'table', metrics = 4, rows = 8, columns = 5, tabs = 4 }) {
+  if (variant === 'dashboard') return <DashboardSkeleton />
+
+  if (variant === 'settings') {
+    return (
+      <div className="ak-admin-settings-page ak-admin-page-skel" aria-busy="true" aria-live="polite">
+        <div className="ak-admin-settings">
+          <nav className="ak-admin-settings__nav ak-admin-page-skel__settings-nav">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="ak-admin-page-skel__settings-nav-item">
+                <SkelBar width={`${55 + i * 8}%`} height={14} />
+                <SkelBar width={`${70 - i * 6}%`} height={10} />
+              </div>
+            ))}
+          </nav>
+          <section className="ak-admin-settings__main">
+            <div className="ak-admin-surface">
+              <div className="ak-admin-surface__head">
+                <SkelBar width={160} height={18} />
+              </div>
+              <div className="ak-admin-surface__body ak-admin-page-skel__form">
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <div key={i} className="ak-admin-page-skel__field">
+                    <SkelBar width={100} height={10} />
+                    <SkelBar width="100%" height={40} radius={10} />
+                  </div>
+                ))}
+                <SkelBar width={120} height={40} radius={10} />
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    )
+  }
+
+  if (variant === 'ai') {
+    return (
+      <div className="ak-admin-ai ak-admin-page-skel" aria-busy="true" aria-live="polite">
+        <div className="ak-admin-page-skel__tabs" style={{ marginBottom: 14 }}>
+          <SkelBar width={110} height={36} radius={999} />
+          <SkelBar width={110} height={36} radius={999} />
+        </div>
+        <section className="ak-admin-surface ak-admin-page-skel__ai-stage">
+          <div className="ak-admin-surface__head">
+            <SkelBar width={180} height={16} />
+            <SkelBar width={72} height={12} />
+          </div>
+          <div className="ak-admin-surface__body ak-admin-page-skel__ai-body">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className={`ak-admin-page-skel__ai-bubble${i % 2 ? ' is-user' : ''}`}>
+                <SkelBar width={`${52 + i * 10}%`} height={12} />
+                <SkelBar width={`${40 + i * 8}%`} height={12} />
+              </div>
+            ))}
+            <SkelBar width="100%" height={48} radius={14} className="ak-admin-page-skel__ai-input" />
+          </div>
+        </section>
+      </div>
+    )
+  }
+
+  return (
+    <div className="ak-admin-orders ak-admin-page-skel" aria-busy="true" aria-live="polite">
+      {variant === 'metrics-table' ? <SkelMetrics count={metrics} /> : null}
+      <SkelToolbar tabs={tabs} />
+      <SkelTable rows={rows} columns={columns} />
+    </div>
+  )
+}
+
+export function LoadingState({ title, description, variant = 'table' }) {
+  // Prefer layout skeletons; keep title only for screen readers
+  return (
+    <div>
+      <span className="ak-sr-only">
+        {title || ''}
+        {description ? ` — ${description}` : ''}
+      </span>
+      <PageSkeleton variant={variant} />
     </div>
   )
 }

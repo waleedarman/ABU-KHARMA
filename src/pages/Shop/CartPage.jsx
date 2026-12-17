@@ -16,7 +16,7 @@ function CartPage() {
   const [summary, setSummary] = useState(null)
   const [coupon, setCoupon] = useState('')
   const [couponMessage, setCouponMessage] = useState('')
-  const products = ProductService.list()
+  const [products, setProducts] = useState(() => ProductService.listTrusted())
   const delivery = CheckoutService.getDeliveryOptions().find((item) => item.id === 'standard')
 
   async function refresh() {
@@ -25,6 +25,7 @@ function CartPage() {
 
   useEffect(() => {
     refresh()
+    ProductService.listAsync().then((list) => setProducts(list))
     return CartService.subscribe(() => refresh())
   }, [])
 

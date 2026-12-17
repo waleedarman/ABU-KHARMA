@@ -1,5 +1,6 @@
 import { customerKeyFromSession, getDb, subscribeDb, updateDb } from './mockDb'
 import { getSession } from '../auth/mockAuth'
+import { supabase } from '../lib/supabaseClient'
 
 const LS_KEY = 'abu-kharma-customer-notifications'
 
@@ -14,6 +15,13 @@ function readLocal() {
 
 function writeLocal(list) {
   localStorage.setItem(LS_KEY, JSON.stringify(list.slice(0, 80)))
+}
+
+function resolveUserId(customerKey) {
+  const session = getSession()
+  if (session?.userId && customerKeyFromSession(session) === customerKey) return session.userId
+  if (customerKey?.startsWith('uid:')) return customerKey.slice(4)
+  return session?.userId || null
 }
 
 function pushNote(customerKey, note) {
@@ -43,6 +51,24 @@ function pushNote(customerKey, note) {
     (item) => !(item.customerKey === customerKey && item.type === entry.type && item.refId === entry.refId),
   )
   writeLocal([entry, ...local])
+
+  const userId = resolveUserId(customerKey)
+  if (userId && import.meta.env.VITE_SUPABASE_URL) {
+    supabase
+      .from('notifications')
+      .insert({
+        user_id: userId,
+        audience: customerKey.startsWith('b2b:') || customerKey.startsWith('uid:') ? 'business' : 'customer',
+        title: entry.title || 'Notification',
+        body: entry.text || '',
+        read: false,
+        meta: { type: entry.type, refId: entry.refId, href: entry.href || null, localId: entry.id },
+      })
+      .then(({ error }) => {
+        if (error) console.warn('[NotificationService] supabase insert failed', error.message)
+      })
+  }
+
   return entry
 }
 
@@ -57,6 +83,32 @@ export const NotificationService = {
     return readLocal().filter((n) => n.customerKey === customerKey)
   },
 
+  async listForCustomerAsync(customerKey = customerKeyFromSession(getSession())) {
+    const userId = resolveUserId(customerKey)
+    if (userId && import.meta.env.VITE_SUPABASE_URL) {
+      const { data, error } = await supabase
+        .from('notifications')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(80)
+      if (!error && data) {
+        return data.map((row) => ({
+          id: row.id,
+          customerKey,
+          read: Boolean(row.read),
+          at: Date.parse(row.created_at) || Date.now(),
+          title: row.title,
+          text: row.body,
+          type: row.meta?.type || 'info',
+          refId: row.meta?.refId || row.id,
+          href: row.meta?.href || null,
+        }))
+      }
+    }
+    return this.listForCustomer(customerKey)
+  },
+
   markRead(id, customerKey = customerKeyFromSession(getSession())) {
     updateDb((db) => {
       db.customerNotifications = (db.customerNotifications || []).map((n) =>
@@ -67,6 +119,9 @@ export const NotificationService = {
     writeLocal(
       readLocal().map((n) => (n.id === id && n.customerKey === customerKey ? { ...n, read: true } : n)),
     )
+    if (import.meta.env.VITE_SUPABASE_URL && /^[0-9a-f-]{36}$/i.test(String(id || ''))) {
+      supabase.from('notifications').update({ read: true }).eq('id', id).then(() => {})
+    }
   },
 
   notifyOrderPlaced(order) {
@@ -75,7 +130,7 @@ export const NotificationService = {
       type: 'order-placed',
       refId: order.id,
       title: 'Bestellung eingegangen',
-      text: `Ihre Bestellung ${order.id} wurde aufgenommen (Demo).`,
+      text: `Ihre Bestellung ${order.id} wurde aufgenommen.`,
     })
   },
 
@@ -112,7 +167,7 @@ export const NotificationService = {
       type: 'welcome-reward',
       refId: `welcome-${percent}`,
       title: 'Willkommensrabatt',
-      text: `${percent}% Rabatt für Ihre erste Bestellung (Demo).`,
+      text: `${percent}% Rabatt für Ihre erste Bestellung.`,
     })
   },
 }

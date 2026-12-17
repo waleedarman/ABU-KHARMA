@@ -1908,6 +1908,7 @@ export const adminAr = mirror(adminDe, {
   adminLoginSubmit: 'تسجيل الدخول',
   adminLoggingIn: 'جارٍ الدخول…',
   adminLoginFailed: 'فشل الدخول. تحقق من بيانات العرض.',
+  adminLoginNotAdmin: 'الحساب موجود لكنه ليس حساب إدارة. ارفع الصلاحية من Supabase (app_metadata.role).',
   adminLoginDemo: 'عرض: {email} · حماية الواجهة ≠ أمان الخادم.',
   adminDemoLoading: 'دخول تجريبي',
   adminDemoLoadingHint: 'جارٍ تحميل لوحة الإدارة…',

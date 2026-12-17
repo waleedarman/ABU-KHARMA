@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AdminService, CommercialOrderService, COMMERCIAL_STATUS } from '../../services'
+import { subscribeLoad } from '../../lib/async'
 import { adminCommercialStatusLabel, adminProductLabel, adminSizeLabel } from './adminLabels'
-import { DataTable, NoticeModal, PageHeader, Status, Tabs } from './AdminUi'
+import { DataTable, NoticeModal, PageHeader, PageSkeleton, Status, Tabs } from './AdminUi'
 import { useAdminI18n } from './useAdminI18n'
 import { downloadAgreementPdf } from '../B2B/agreementPdf'
 import AdminB2BRequestModal from './AdminB2BRequestModal'
@@ -46,6 +47,7 @@ function AdminB2BOrdersPage() {
   const { t } = useAdminI18n()
   const [params] = useSearchParams()
   const [orders, setOrders] = useState([])
+  const [ready, setReady] = useState(false)
   const [tab, setTab] = useState('')
   const [selected, setSelected] = useState(null)
   const [inventory, setInventory] = useState(null)
@@ -75,26 +77,27 @@ function AdminB2BOrdersPage() {
   const [pay, setPay] = useState({ method: 'bank-transfer-demo', terms: 'net30-demo', status: 'simulated_paid' })
 
   async function load() {
-    const list = await AdminService.listB2BOrders({ query: '', status: '' })
-    setOrders(list)
-    const q = params.get('q')
-    if (q) {
-      const found = list.find((order) => order.id === q || order.reference === q)
-      if (found) openOrder(found)
-    } else if (selected) {
-      const fresh = list.find((order) => order.id === selected.id)
-      if (fresh) {
-        setSelected(fresh)
-        setInventory(await CommercialOrderService.inspectInventory(fresh.id))
-        setReview(await CommercialOrderService.inspectReview(fresh.id))
+    try {
+      const list = await AdminService.listB2BOrders({ query: '', status: '' })
+      setOrders(list)
+      const q = params.get('q')
+      if (q) {
+        const found = list.find((order) => order.id === q || order.reference === q)
+        if (found) openOrder(found)
+      } else if (selected) {
+        const fresh = list.find((order) => order.id === selected.id)
+        if (fresh) {
+          setSelected(fresh)
+          setInventory(await CommercialOrderService.inspectInventory(fresh.id))
+          setReview(await CommercialOrderService.inspectReview(fresh.id))
+        }
       }
+    } finally {
+      setReady(true)
     }
   }
 
-  useEffect(() => {
-    load()
-    return AdminService.subscribe(() => load())
-  }, [])
+  useEffect(() => subscribeLoad((cb) => AdminService.subscribe(cb), load), [])
 
   const rows = useMemo(() => (tab ? orders.filter((order) => order.status === tab) : orders), [orders, tab])
 
@@ -157,6 +160,10 @@ function AdminB2BOrdersPage() {
       setReason('')
       await load()
     }
+  }
+
+  if (!ready) {
+    return <PageSkeleton variant="table" rows={8} columns={5} tabs={6} />
   }
 
   return (

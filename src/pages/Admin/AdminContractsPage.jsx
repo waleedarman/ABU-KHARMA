@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
+import { subscribeLoad } from '../../lib/async'
 import { adminCommercialStatusLabel, adminContractStatusLabel } from './adminLabels'
-import { DataTable, EmptyState, Modal, NoticeModal, Status, statusTone } from './AdminUi'
+import { DataTable, EmptyState, Modal, NoticeModal, PageSkeleton, Status, statusTone } from './AdminUi'
 
 const STATUS_OPTIONS = [
   { id: '', labelKey: 'adminAll' },
@@ -37,6 +38,7 @@ function AdminContractsPage() {
   const { t, formatEuro, formatDateTime } = useAdminI18n()
   const [contracts, setContracts] = useState([])
   const [orders, setOrders] = useState([])
+  const [ready, setReady] = useState(false)
   const [orderId, setOrderId] = useState('')
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
@@ -54,16 +56,19 @@ function AdminContractsPage() {
   )
 
   async function load() {
-    const list = await AdminService.listContracts()
-    setContracts(list)
-    const b2b = await AdminService.listB2BOrders({})
-    setOrders(b2b.filter((o) => o.confirmedByAdmin))
+    try {
+      const [list, b2b] = await Promise.all([
+        AdminService.listContracts(),
+        AdminService.listB2BOrders({}),
+      ])
+      setContracts(list)
+      setOrders(b2b.filter((o) => o.confirmedByAdmin))
+    } finally {
+      setReady(true)
+    }
   }
 
-  useEffect(() => {
-    load()
-    return AdminService.subscribe(() => load())
-  }, [])
+  useEffect(() => subscribeLoad((cb) => AdminService.subscribe(cb), load), [])
 
   const yearOptions = useMemo(() => {
     const years = new Set()
@@ -199,6 +204,10 @@ function AdminContractsPage() {
       render: (c) => <Status tone={statusTone(c.status)}>{adminContractStatusLabel(c.status)}</Status>,
     },
   ]
+
+  if (!ready) {
+    return <PageSkeleton variant="table" rows={7} columns={5} tabs={4} />
+  }
 
   return (
     <div className="ak-admin-orders">

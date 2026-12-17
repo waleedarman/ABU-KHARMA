@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { getGroqReply } from '../../ai/groqChat'
 import {
@@ -61,6 +62,28 @@ function IconSpark() {
         d="M12 3.5 13.8 9l5.7 1.2-4.4 3.7 1.3 5.6L12 16.8 7.6 19.5l1.3-5.6L4.5 10.2 10.2 9 12 3.5Z"
         fill="currentColor"
       />
+    </svg>
+  )
+}
+
+function IconPencil() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M4 20h4.2L19.2 9l-4.2-4.2L4 15.8V20Z"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <path d="m13.2 6.6 4.2 4.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function IconTrash() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M5 7h14M10 11v6M14 11v6M9 7V5h6v2M7 7l1 12h8l1-12" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
@@ -169,6 +192,10 @@ function AiChatPage() {
   const [draft, setDraft] = useState('')
   const [attachment, setAttachment] = useState(null)
   const [typing, setTyping] = useState(false)
+  const [renamingId, setRenamingId] = useState(null)
+  const [renameDraft, setRenameDraft] = useState('')
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const renameInputRef = useRef(null)
   const [state, setState] = useState(() => {
     const saved = loadChatState()
     if (saved.conversations.length) return saved
@@ -187,6 +214,7 @@ function AiChatPage() {
     { id: 'recipe', label: t.aiWidgetRecipe, prompt: t.aiWidgetRecipePrompt },
     { id: 'oil', label: t.aiWidgetOil, prompt: t.aiWidgetOilPrompt },
     { id: 'qizha', label: t.aiWidgetQizha, prompt: t.aiWidgetQizhaPrompt },
+    { id: 'benefits', label: t.aiWidgetBenefits, prompt: t.aiWidgetBenefitsPrompt },
   ]
 
   useEffect(() => {
@@ -231,10 +259,73 @@ function AiChatPage() {
   }
 
   function selectChat(id) {
+    setRenamingId(null)
     setState((prev) => ({ ...prev, activeId: id }))
     setDraft('')
     setAttachment(null)
     setSidebarOpen(false)
+  }
+
+  function beginRename(chat) {
+    setRenamingId(chat.id)
+    setRenameDraft(chat.title || '')
+    requestAnimationFrame(() => renameInputRef.current?.select())
+  }
+
+  function cancelRename() {
+    setRenamingId(null)
+    setRenameDraft('')
+  }
+
+  function commitRename(event) {
+    event?.preventDefault?.()
+    const nextTitle = renameDraft.replace(/\s+/g, ' ').trim()
+    if (!renamingId) return
+    if (!nextTitle) {
+      cancelRename()
+      return
+    }
+    setState((prev) => ({
+      ...prev,
+      conversations: prev.conversations.map((chat) =>
+        chat.id === renamingId
+          ? { ...chat, title: nextTitle.slice(0, 60), updatedAt: Date.now() }
+          : chat,
+      ),
+    }))
+    cancelRename()
+  }
+
+  function requestDelete(chat) {
+    setRenamingId(null)
+    setDeleteTarget(chat)
+  }
+
+  function cancelDelete() {
+    setDeleteTarget(null)
+  }
+
+  function confirmDelete() {
+    if (!deleteTarget) return
+    const targetId = deleteTarget.id
+    setState((prev) => {
+      const remaining = prev.conversations.filter((chat) => chat.id !== targetId)
+      if (prev.activeId !== targetId) {
+        return { ...prev, conversations: remaining }
+      }
+      const fallback =
+        remaining.find((chat) => chat.messages.length > 0) ||
+        remaining[0] ||
+        createConversation('Abu Kharma AI')
+      const conversations = remaining.some((chat) => chat.id === fallback.id)
+        ? remaining
+        : [fallback, ...remaining]
+      return { conversations: conversations.slice(0, 20), activeId: fallback.id }
+    })
+    setDraft('')
+    setAttachment(null)
+    setTyping(false)
+    setDeleteTarget(null)
   }
 
   async function sendMessage(rawText) {
@@ -342,8 +433,27 @@ function AiChatPage() {
     sendMessage(prompt)
   }
 
+  useEffect(() => {
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previous
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!deleteTarget && !renamingId) return undefined
+    function onKeyDown(event) {
+      if (event.key !== 'Escape') return
+      if (deleteTarget) cancelDelete()
+      else cancelRename()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [deleteTarget, renamingId])
+
   return (
-    <main className="ak-ai-page" dir="ltr">
+    <main className={`ak-ai-page${isRtl ? ' is-rtl' : ''}`} dir="ltr">
       <button
         type="button"
         className="ak-ai-page__menu-btn"
@@ -366,7 +476,7 @@ function AiChatPage() {
             {recent.length === 0 ? (
               suggestions.map((item) => (
                 <li key={item.id}>
-                  <button type="button" onClick={() => applyPrompt(item.prompt)}>
+                  <button type="button" className="ak-ai-sidebar__open" onClick={() => applyPrompt(item.prompt)}>
                     <IconBubble />
                     <span>{item.label}</span>
                   </button>
@@ -374,21 +484,101 @@ function AiChatPage() {
               ))
             ) : (
               recent.map((chat) => (
-                <li key={chat.id}>
-                  <button
-                    type="button"
-                    className={chat.id === state.activeId ? 'is-selected' : undefined}
-                    onClick={() => selectChat(chat.id)}
-                  >
-                    <IconBubble />
-                    <span>{chat.title}</span>
-                  </button>
+                <li
+                  key={chat.id}
+                  className={`ak-ai-sidebar__item${chat.id === state.activeId ? ' is-selected' : ''}${renamingId === chat.id ? ' is-editing' : ''}`}
+                >
+                  {renamingId === chat.id ? (
+                    <form className="ak-ai-sidebar__rename" onSubmit={commitRename}>
+                      <input
+                        ref={renameInputRef}
+                        type="text"
+                        value={renameDraft}
+                        onChange={(event) => setRenameDraft(event.target.value)}
+                        onBlur={commitRename}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Escape') {
+                            event.preventDefault()
+                            cancelRename()
+                          }
+                        }}
+                        placeholder={t.aiRenamePlaceholder}
+                        aria-label={t.aiRenamePlaceholder}
+                        maxLength={60}
+                      />
+                    </form>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="ak-ai-sidebar__open"
+                        onClick={() => selectChat(chat.id)}
+                      >
+                        <IconBubble />
+                        <span>{chat.title}</span>
+                      </button>
+                      <div className="ak-ai-sidebar__actions">
+                        <button
+                          type="button"
+                          className="ak-ai-sidebar__action"
+                          aria-label={t.aiRenameChat}
+                          title={t.aiRenameChat}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            beginRename(chat)
+                          }}
+                        >
+                          <IconPencil />
+                        </button>
+                        <button
+                          type="button"
+                          className="ak-ai-sidebar__action ak-ai-sidebar__action--danger"
+                          aria-label={t.aiDeleteChat}
+                          title={t.aiDeleteChat}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            requestDelete(chat)
+                          }}
+                        >
+                          <IconTrash />
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </li>
               ))
             )}
           </ul>
         </div>
       </aside>
+
+      {deleteTarget
+        ? createPortal(
+            <div className={`ak-ai-modal${isRtl ? ' is-rtl' : ''}`} role="presentation">
+              <button type="button" className="ak-ai-modal__backdrop" aria-label={t.cancel} onClick={cancelDelete} />
+              <div
+                className="ak-ai-modal__panel"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="ak-ai-delete-title"
+                dir={isRtl ? 'rtl' : 'ltr'}
+              >
+                <h2 id="ak-ai-delete-title">{t.aiDeleteConfirmTitle}</h2>
+                <p>{t.aiDeleteConfirmBody}</p>
+                <p className="ak-ai-modal__target" title={deleteTarget.title}>{deleteTarget.title}</p>
+                <div className="ak-ai-modal__actions">
+                  <button type="button" className="ak-ai-modal__btn" onClick={cancelDelete}>
+                    {t.cancel}
+                  </button>
+                  <button type="button" className="ak-ai-modal__btn ak-ai-modal__btn--danger" onClick={confirmDelete}>
+                    {t.aiDeleteConfirmAction}
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
 
       {sidebarOpen ? (
         <button
@@ -402,6 +592,13 @@ function AiChatPage() {
       <section className="ak-ai-main">
         <section className="ak-ai-stage" aria-label={t.aiTitle}>
           <header className="ak-ai-stage__head">
+            {hasMessages ? (
+              <button type="button" className="ak-ai-stage__reset" onClick={startNewChat} disabled={typing}>
+                <IconPlus />{t.aiNewChat}
+              </button>
+            ) : (
+              <span className="ak-ai-stage__spacer" aria-hidden="true" />
+            )}
             <div className="ak-ai-stage__brand" dir={isRtl ? 'rtl' : 'ltr'}>
               <span className="ak-ai-stage__mark" aria-hidden="true"><IconSpark /></span>
               <div>
@@ -409,11 +606,6 @@ function AiChatPage() {
                 <p>{t.aiWelcomeSubtitle}</p>
               </div>
             </div>
-            {hasMessages ? (
-              <button type="button" className="ak-ai-stage__reset" onClick={startNewChat} disabled={typing}>
-                <IconPlus />{t.aiNewChat}
-              </button>
-            ) : null}
           </header>
 
           <div className="ak-ai-main__scroll" dir={isRtl ? 'rtl' : 'ltr'}>

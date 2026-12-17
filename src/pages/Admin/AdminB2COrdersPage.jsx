@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService, ORDER_STATUS } from '../../services'
+import { subscribeLoad } from '../../lib/async'
 import { adminOrderStatusLabel, adminProductLabel, adminSizeLabel } from './adminLabels'
-import { DataTable, Modal, NoticeModal, Status, statusTone } from './AdminUi'
+import { DataTable, Modal, NoticeModal, PageSkeleton, Status, statusTone } from './AdminUi'
 
 const STATUS_TAB_IDS = [
   '',
@@ -65,6 +66,7 @@ function AdminB2COrdersPage() {
   const { t, formatEuro, formatDateTime } = useAdminI18n()
   const [params, setParams] = useSearchParams()
   const [allOrders, setAllOrders] = useState([])
+  const [ready, setReady] = useState(false)
   const [selected, setSelected] = useState(null)
   const [query, setQuery] = useState(params.get('q') || '')
   const [status, setStatus] = useState('')
@@ -73,18 +75,19 @@ function AdminB2COrdersPage() {
   const [notice, setNotice] = useState(null)
 
   async function load() {
-    const list = await AdminService.listB2COrders({ query: '', status: '' })
-    setAllOrders(list)
-    if (params.get('q')) {
-      const found = list.find((o) => o.id === params.get('q'))
-      if (found) setSelected(found)
+    try {
+      const list = await AdminService.listB2COrders({ query: '', status: '' })
+      setAllOrders(list)
+      if (params.get('q')) {
+        const found = list.find((o) => o.id === params.get('q'))
+        if (found) setSelected(found)
+      }
+    } finally {
+      setReady(true)
     }
   }
 
-  useEffect(() => {
-    load()
-    return AdminService.subscribe(() => load())
-  }, [])
+  useEffect(() => subscribeLoad((cb) => AdminService.subscribe(cb), load), [])
 
   const statuses = useMemo(() => Object.values(ORDER_STATUS), [])
 
@@ -227,6 +230,10 @@ function AdminB2COrdersPage() {
       ),
     },
   ]
+
+  if (!ready) {
+    return <PageSkeleton variant="table" rows={8} columns={5} tabs={6} />
+  }
 
   return (
     <div className="ak-admin-orders">

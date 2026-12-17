@@ -6,6 +6,7 @@ import WelcomeScreen from './WelcomeScreen'
 import { createGameAudio } from '../../game/sound'
 import { clearGameForceStart } from '../../game/gameStorage'
 import { AuthService, GameService } from '../../services'
+import { useAuthReady } from '../../auth/useAuthReady'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { getSeasonalTheme } from '../../game/seasonalThemes'
 import { useSeasonalTheme } from '../../seasonal/SeasonalThemeContext.js'
@@ -23,14 +24,15 @@ function WelcomeGameApp() {
   const { activeTheme } = useSeasonalTheme()
   const theme = getSeasonalTheme(activeTheme)
 
-  const loggedIn = AuthService.isB2CLoggedIn()
+  const { ready, isB2C } = useAuthReady()
+  const loggedIn = isB2C
 
   useEffect(() => {
     return () => audio.dispose()
   }, [audio])
 
   useEffect(() => {
-    if (!loggedIn) return undefined
+    if (!ready || !loggedIn) return undefined
     let alive = true
     GameService.isEligibleToPlay().then(async (check) => {
       if (!alive) return
@@ -57,7 +59,7 @@ function WelcomeGameApp() {
     return () => {
       alive = false
     }
-  }, [audio, navigate, loggedIn])
+  }, [audio, navigate, ready, loggedIn])
 
   const handleComplete = useCallback(
     async ({ score, levelScores }) => {
@@ -84,6 +86,10 @@ function WelcomeGameApp() {
     },
     [navigate],
   )
+
+  if (!ready) {
+    return <main className="ak-wg-shell" aria-busy="true" />
+  }
 
   if (!loggedIn) {
     AuthService.setPendingIntent({ next: '/willkommensspiel', welcomeGameEligible: true })

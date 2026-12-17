@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
+import { subscribeLoad } from '../../lib/async'
 import { adminProductLabel, adminSizeLabel } from './adminLabels'
-import { DataTable, EmptyState, Modal, NoticeModal, Status } from './AdminUi'
+import { DataTable, EmptyState, Modal, NoticeModal, PageSkeleton, Status } from './AdminUi'
 
 function AdminInventoryPage() {
   const { t, tf, formatDateTime } = useAdminI18n()
   const [data, setData] = useState({ rows: [], movements: [], threshold: 15 })
+  const [ready, setReady] = useState(false)
   const [delta, setDelta] = useState('5')
   const [note, setNote] = useState('')
   const [target, setTarget] = useState(null)
@@ -20,21 +22,22 @@ function AdminInventoryPage() {
   const [busy, setBusy] = useState(false)
 
   async function load() {
-    const next = await AdminService.getInventory()
-    setData(next)
-    setThresholdDraft(String(next.threshold ?? 15))
-    if (target) {
-      const refreshed = next.rows.find(
-        (r) => r.productId === target.productId && String(r.sizeId) === String(target.sizeId),
-      )
-      if (refreshed) setTarget(refreshed)
+    try {
+      const next = await AdminService.getInventory()
+      setData(next)
+      setThresholdDraft(String(next.threshold ?? 15))
+      if (target) {
+        const refreshed = next.rows.find(
+          (r) => r.productId === target.productId && String(r.sizeId) === String(target.sizeId),
+        )
+        if (refreshed) setTarget(refreshed)
+      }
+    } finally {
+      setReady(true)
     }
   }
 
-  useEffect(() => {
-    load()
-    return AdminService.subscribe(() => load())
-  }, [])
+  useEffect(() => subscribeLoad((cb) => AdminService.subscribe(cb), load), [])
 
   const filterTabs = useMemo(
     () => [
@@ -194,6 +197,10 @@ function AdminInventoryPage() {
       width: '16%',
     },
   ]
+
+  if (!ready) {
+    return <PageSkeleton variant="table" rows={8} columns={5} tabs={2} />
+  }
 
   return (
     <div className="ak-admin-orders">

@@ -18,11 +18,10 @@ export const AuthService = {
   isB2CLoggedIn,
   isB2BLoggedIn,
   setAccountType,
-  signOut,
+  signOut: () => signOut(),
   signIn: (payload) => mockAuth.signIn(payload),
   signUpB2C: (payload) => mockAuth.signUpB2C(payload),
   signUpB2B: (payload) => mockAuth.signUpB2B(payload),
-  updateBusinessProfile,
 
   requireB2B(intent) {
     if (isB2BLoggedIn()) return { ok: true, session: getSession() }

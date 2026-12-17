@@ -24,7 +24,7 @@ function AdminLoginPage() {
     const result = await AdminAuth.signIn({ email, password })
     setBusy(false)
     if (!result.ok) {
-      setError(t.adminLoginFailed)
+      setError(result.reason === 'not_admin' ? t.adminLoginNotAdmin || t.adminLoginFailed : t.adminLoginFailed)
       return
     }
     navigate(location.state?.next || '/admin', { replace: true })

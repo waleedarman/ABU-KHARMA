@@ -5,6 +5,7 @@ import Footer from '../../components/Footer'
 import { useEffect, useMemo, useRef, useState } from 'react'
 const logo = siteImages['/images/brand/logo-horizontal.png']
 import { useLanguage } from '../../i18n/LanguageContext'
+import { useAuthReady } from '../../auth/useAuthReady'
 import { AuthService, CommercialOrderService, NotificationService } from '../../services'
 import { businessKeyFromSession } from '../../services/mockDb'
 import { readRequestDraft } from './requestDraft'
@@ -41,8 +42,9 @@ function B2BLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [notes, setNotes] = useState([])
   const [requestCount, setRequestCount] = useState(() => readRequestDraft().length)
+  const { ready, isB2B } = useAuthReady()
   const user = AuthService.getCurrentUser()
-  const loggedIn = AuthService.isB2BLoggedIn()
+  const loggedIn = isB2B
 
   const links = useMemo(
     () => [
@@ -105,6 +107,10 @@ function B2BLayout() {
   const isHome = pathname === '/unternehmen' || pathname === '/unternehmen/'
   const unread = notes.filter((note) => !note.read).length
   const initial = (user?.companyName || user?.contactName || user?.email || 'A').trim().charAt(0).toUpperCase()
+
+  if (!ready) {
+    return <div className="ak-b2b" aria-busy="true" />
+  }
 
   if (!loggedIn) {
     return (

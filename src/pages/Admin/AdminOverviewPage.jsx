@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
-import { EmptyState, LoadingState, Metrics, Modal, Status, statusTone } from './AdminUi'
+import { subscribeLoad } from '../../lib/async'
+import { EmptyState, Metrics, Modal, PageSkeleton, Status, statusTone } from './AdminUi'
 
 function AdminOverviewPage() {
   const { t, tf, formatEuro, formatDateTime } = useAdminI18n()
@@ -18,11 +19,39 @@ function AdminOverviewPage() {
     async function load() {
       const days = Number(range) || 30
       const from = Date.now() - days * 86400000
-      const overview = await AdminService.getOverview({ from })
-      if (alive) setData(overview)
+      try {
+        const overview = await AdminService.getOverview({ from })
+        if (alive) setData(overview)
+      } catch (err) {
+        console.warn('[AdminOverview] getOverview failed', err)
+        if (alive) {
+          setData({
+            revenueTotal: 0,
+            revenueB2C: 0,
+            revenueB2B: 0,
+            ordersTotal: 0,
+            ordersB2C: 0,
+            ordersB2B: 0,
+            pendingB2B: 0,
+            customers: 0,
+            companies: 0,
+            inventoryUnits: 0,
+            outstandingPayments: 0,
+            bestVariant: '',
+            bestSize: '',
+            lowStock: [],
+            chart: [],
+            recentOrders: [],
+            activity: [],
+          })
+        }
+      }
     }
-    load()
-    return AdminService.subscribe(() => load())
+    const stop = subscribeLoad((cb) => AdminService.subscribe(cb), load)
+    return () => {
+      alive = false
+      stop()
+    }
   }, [range])
 
   const attention = useMemo(() => {
@@ -124,7 +153,7 @@ function AdminOverviewPage() {
   }, [chartPoints])
 
   if (!data) {
-    return <LoadingState title={t.adminDashLoading} description={t.adminDashLoadingHint} />
+    return <PageSkeleton variant="dashboard" />
   }
 
   const chartMax = Math.max(0, ...chartPoints.map((p) => p.total))

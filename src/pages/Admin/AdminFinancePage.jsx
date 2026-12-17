@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
-import { DataTable, LoadingState, Modal, NoticeModal, Status } from './AdminUi'
+import { subscribeLoad } from '../../lib/async'
+import { DataTable, Modal, NoticeModal, PageSkeleton, Status } from './AdminUi'
 
 function invoiceStatusLabel(t, status) {
   const raw = String(status || '').toLowerCase()
@@ -54,10 +55,7 @@ function AdminFinancePage() {
     }
   }
 
-  useEffect(() => {
-    load()
-    return AdminService.subscribe(() => load())
-  }, [range])
+  useEffect(() => subscribeLoad((cb) => AdminService.subscribe(cb), load), [range])
 
   const invoices = data?.b2bInvoices || []
   const discounts = data?.discounts || []
@@ -182,7 +180,7 @@ function AdminFinancePage() {
   ]
 
   if (!data) {
-    return <LoadingState title={t.adminFinanceLoading} description={t.adminFinanceLoadingHint} />
+    return <PageSkeleton variant="metrics-table" metrics={4} rows={7} columns={5} tabs={3} />
   }
 
   const stats = [

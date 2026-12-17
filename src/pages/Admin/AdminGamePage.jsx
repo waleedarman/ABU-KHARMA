@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
-import { DataTable, LoadingState, Metrics, Modal, Status } from './AdminUi'
+import { subscribeLoad } from '../../lib/async'
+import { DataTable, Metrics, Modal, PageSkeleton, Status } from './AdminUi'
 
 function nameFromEmail(email) {
   const local = String(email || '').split('@')[0]
@@ -49,10 +50,7 @@ function AdminGamePage() {
     }
   }
 
-  useEffect(() => {
-    load()
-    return AdminService.subscribe(() => load())
-  }, [])
+  useEffect(() => subscribeLoad((cb) => AdminService.subscribe(cb), load), [])
 
   const enabled = data?.config?.enabled !== false
   const maxDiscount = Number(data?.config?.maxDiscountPercent || 15)
@@ -124,7 +122,7 @@ function AdminGamePage() {
   ]
 
   if (!data) {
-    return <LoadingState title={t.loading} />
+    return <PageSkeleton variant="metrics-table" metrics={4} rows={6} columns={5} tabs={2} />
   }
 
   return (

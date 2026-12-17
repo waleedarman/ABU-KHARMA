@@ -21,7 +21,7 @@ import {
   LogOut,
 } from 'lucide-react'
 const logo = siteImages['/images/brand/logo-horizontal.png']
-import { AdminAuth } from '../../services'
+import { AdminAuth, AdminService } from '../../services'
 import { ensureAdminDemoSeed } from '../../services/adminDemoSeed'
 import { useAdminI18n } from './useAdminI18n'
 import './AdminTheme.css'
@@ -115,6 +115,24 @@ function AdminLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [openGroups, setOpenGroups] = useState(loadOpenGroups)
+  const [authReady, setAuthReady] = useState(false)
+  const [adminLoggedIn, setAdminLoggedIn] = useState(() => AdminAuth.isLoggedIn())
+
+  useEffect(() => {
+    let alive = true
+    AdminAuth.refresh().finally(() => {
+      if (!alive) return
+      setAdminLoggedIn(AdminAuth.isLoggedIn())
+      setAuthReady(true)
+    })
+    const unsubscribe = AdminAuth.subscribe(() => {
+      if (alive) setAdminLoggedIn(AdminAuth.isLoggedIn())
+    })
+    return () => {
+      alive = false
+      unsubscribe?.()
+    }
+  }, [])
 
   useEffect(() => {
     setMobileOpen(false)
@@ -127,7 +145,12 @@ function AdminLayout() {
   }, [])
 
   useEffect(() => {
-    ensureAdminDemoSeed()
+    // When Supabase is live, do not inject localStorage demo orders/customers.
+    if (import.meta.env.VITE_SUPABASE_URL) {
+      AdminService.loadRemoteSettings?.()
+    } else {
+      ensureAdminDemoSeed()
+    }
   }, [])
 
   useEffect(() => {
@@ -151,7 +174,39 @@ function AdminLayout() {
     return hit ? t[hit.key] : t.adminNavDashboard
   }, [pathname, t])
 
-  if (!AdminAuth.isLoggedIn()) {
+  if (!authReady) {
+    return (
+      <div className="ak-admin ak-admin--booting" aria-busy="true">
+        <aside className="ak-admin__side" aria-hidden="true">
+          <div className="ak-admin__brand">
+            <span className="ak-admin-skeleton__bar" style={{ width: 88, height: 18 }} />
+          </div>
+          <div className="ak-admin__nav-scroll" style={{ padding: 16, display: 'grid', gap: 10 }}>
+            {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+              <span key={i} className="ak-admin-skeleton__bar" style={{ width: `${58 + (i % 3) * 10}%`, height: 14 }} />
+            ))}
+          </div>
+        </aside>
+        <div className="ak-admin__main">
+          <div className="ak-admin__content" style={{ paddingTop: 24 }}>
+            <span className="ak-admin-skeleton__bar" style={{ width: 180, height: 22, marginBottom: 18, display: 'block' }} />
+            <div className="ak-admin-metrics">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="ak-admin-metric">
+                  <div className="ak-admin-metric__copy" style={{ width: '100%', gap: 10 }}>
+                    <span className="ak-admin-skeleton__bar" style={{ width: '40%' }} />
+                    <span className="ak-admin-skeleton__bar" style={{ width: '55%', height: 20 }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!adminLoggedIn) {
     return <Navigate to="/admin/anmelden" replace state={{ next: pathname }} />
   }
 

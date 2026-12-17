@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
-import { DataTable, LoadingState, Modal, Status } from './AdminUi'
+import { subscribeLoad } from '../../lib/async'
+import { DataTable, Modal, PageSkeleton, Status } from './AdminUi'
 
 function nameFromEmail(email) {
   const local = String(email || '').split('@')[0]
@@ -47,10 +48,7 @@ function AdminLoyaltyPage() {
     }
   }
 
-  useEffect(() => {
-    load()
-    return AdminService.subscribe(() => load())
-  }, [])
+  useEffect(() => subscribeLoad((cb) => AdminService.subscribe(cb), load), [])
 
   const milestone = Number(data?.config?.freeBottleMilestone || 8)
   const discountAt = Number(data?.config?.discountMilestone || 5)
@@ -134,7 +132,7 @@ function AdminLoyaltyPage() {
   ]
 
   if (!data) {
-    return <LoadingState title={t.loading} />
+    return <PageSkeleton variant="table" rows={7} columns={5} tabs={2} />
   }
 
   const selectedStamps = Number(selected?.loyalty?.stamps || 0)

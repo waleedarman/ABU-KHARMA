@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
-import { DataTable, EmptyState, Modal, NoticeModal, Status, statusTone } from './AdminUi'
+import { subscribeLoad } from '../../lib/async'
+import { DataTable, EmptyState, Modal, NoticeModal, PageSkeleton, Status, statusTone } from './AdminUi'
 
 function companyName(row) {
   return row.companyName || row.email || '—'
@@ -33,6 +34,7 @@ function AdminCompaniesPage() {
   const { t, formatDate, formatDateTime } = useAdminI18n()
   const [params, setParams] = useSearchParams()
   const [rows, setRows] = useState([])
+  const [ready, setReady] = useState(false)
   const [query, setQuery] = useState(params.get('q') || '')
   const [selected, setSelected] = useState(null)
   const [note, setNote] = useState('')
@@ -41,25 +43,26 @@ function AdminCompaniesPage() {
   const [busy, setBusy] = useState(false)
 
   async function load() {
-    const list = await AdminService.listCompanies({ query: '' })
-    setRows(list)
-    if (selected) {
-      setSelected(list.find((r) => r.businessKey === selected.businessKey) || null)
-    } else {
-      const q = params.get('q')
-      if (q) {
-        const found = list.find(
-          (r) => r.email === q || r.email?.includes(q) || r.companyName?.includes(q),
-        )
-        if (found) setSelected(found)
+    try {
+      const list = await AdminService.listCompanies({ query: '' })
+      setRows(list)
+      if (selected) {
+        setSelected(list.find((r) => r.businessKey === selected.businessKey) || null)
+      } else {
+        const q = params.get('q')
+        if (q) {
+          const found = list.find(
+            (r) => r.email === q || r.email?.includes(q) || r.companyName?.includes(q),
+          )
+          if (found) setSelected(found)
+        }
       }
+    } finally {
+      setReady(true)
     }
   }
 
-  useEffect(() => {
-    load()
-    return AdminService.subscribe(() => load())
-  }, [])
+  useEffect(() => subscribeLoad((cb) => AdminService.subscribe(cb), load), [])
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase()
@@ -137,6 +140,10 @@ function AdminCompaniesPage() {
   const ordersLink = selected
     ? `/admin/b2b-bestellungen?q=${encodeURIComponent(selected.companyName || selected.email || '')}`
     : ''
+
+  if (!ready) {
+    return <PageSkeleton variant="table" rows={7} columns={5} tabs={2} />
+  }
 
   return (
     <div className="ak-admin-orders">

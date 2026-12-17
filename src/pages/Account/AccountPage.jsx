@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react'
 import { useLanguage } from '../../i18n/LanguageContext'
+import { useAuthReady } from '../../auth/useAuthReady'
 import { AuthService, GameService, LoyaltyService, OrderService, formatEuro } from '../../services'
 import { isValidPhone } from '../../auth/validation'
 import { updateCustomerProfile } from './customerProfileStore'
@@ -96,7 +97,8 @@ function AccountPage() {
   const [params, setParams] = useSearchParams()
   const tabParam = params.get('tab') || 'overview'
   const tab = ['overview', 'orders', 'rewards', 'settings'].includes(tabParam) ? tabParam : 'overview'
-  const loggedIn = AuthService.isB2CLoggedIn()
+  const { ready, isB2C } = useAuthReady()
+  const loggedIn = isB2C
   const user = AuthService.getCurrentUser()
   const copy = accountCopy[lang] || accountCopy.en
 
@@ -116,23 +118,27 @@ function AccountPage() {
   ]
 
   useEffect(() => {
-    if (!loggedIn) return undefined
+    if (!ready || !loggedIn) return undefined
     let active = true
     async function load() {
-      const [nextOrders, nextGame, eligibility] = await Promise.all([
-        OrderService.listForCustomer(), GameService.getState(), GameService.isEligibleToPlay(),
+      const [nextOrders, nextGame, eligibility, nextLoyalty] = await Promise.all([
+        OrderService.listForCustomer(),
+        GameService.getState(),
+        GameService.isEligibleToPlay(),
+        LoyaltyService.getStateAsync(),
       ])
       if (!active) return
       setOrders(nextOrders)
       setGame(nextGame)
       setGameEligibility(eligibility)
-      setLoyalty(LoyaltyService.getState())
+      setLoyalty(nextLoyalty)
     }
     load()
     const unsubscribe = OrderService.subscribe(load)
     return () => { active = false; unsubscribe?.() }
-  }, [loggedIn])
+  }, [ready, loggedIn])
 
+  if (!ready) return <main className="ak-account" aria-busy="true" />
   if (!loggedIn) return <Navigate to="/anmelden" replace state={{ next: '/konto' }} />
 
   function setTab(next) {

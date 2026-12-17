@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService, CommercialOrderService, WHOLESALE_PRODUCTS } from '../../services'
+import { subscribeLoad } from '../../lib/async'
 import { getSizesForProduct } from '../../data/products'
 import { adminProductLabel, adminSizeLabel } from './adminLabels'
-import { DataTable, Modal, NoticeModal, Status } from './AdminUi'
+import { DataTable, Modal, NoticeModal, PageSkeleton, Status } from './AdminUi'
 
 function buildForm(product) {
   const sizes = getSizesForProduct(product)
@@ -39,6 +40,7 @@ function minPriceFromForm(sizePrices) {
 function AdminProductsPage() {
   const { t, formatEuro } = useAdminI18n()
   const [products, setProducts] = useState([])
+  const [ready, setReady] = useState(false)
   const [selected, setSelected] = useState(null)
   const [form, setForm] = useState({})
   const [query, setQuery] = useState('')
@@ -47,21 +49,22 @@ function AdminProductsPage() {
   const [saving, setSaving] = useState(false)
 
   async function load() {
-    const list = await AdminService.listProducts()
-    setProducts(list)
-    if (selected) {
-      const next = list.find((p) => p.id === selected.id)
-      if (next) {
-        setSelected(next)
-        setForm(buildForm(next))
+    try {
+      const list = await AdminService.listProducts()
+      setProducts(list)
+      if (selected) {
+        const next = list.find((p) => p.id === selected.id)
+        if (next) {
+          setSelected(next)
+          setForm(buildForm(next))
+        }
       }
+    } finally {
+      setReady(true)
     }
   }
 
-  useEffect(() => {
-    load()
-    return AdminService.subscribe(() => load())
-  }, [])
+  useEffect(() => subscribeLoad((cb) => AdminService.subscribe(cb), load), [])
 
   const statusTabs = useMemo(() => {
     const activeCount = products.filter((p) => p.active !== false).length
@@ -183,6 +186,10 @@ function AdminProductsPage() {
   ]
 
   const selectedSizes = selected ? getSizesForProduct(selected) : []
+
+  if (!ready) {
+    return <PageSkeleton variant="table" rows={6} columns={4} tabs={3} />
+  }
 
   return (
     <div className="ak-admin-orders">

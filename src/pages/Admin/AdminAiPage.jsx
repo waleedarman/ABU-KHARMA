@@ -13,7 +13,8 @@ import {
 import { getGroqReply } from '../../ai/groqChat'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
-import { EmptyState, LoadingState, Tabs } from './AdminUi'
+import { subscribeLoad } from '../../lib/async'
+import { EmptyState, PageSkeleton, Tabs } from './AdminUi'
 
 function formatInline(text, keyPrefix) {
   const chunks = String(text)
@@ -147,12 +148,31 @@ function AdminAiPage() {
   const threadRef = useRef(null)
   const inputRef = useRef(null)
 
-  useEffect(() => {
-    AdminService.getOverview().then(setOverview)
-    return AdminService.subscribe(() => {
-      AdminService.getOverview().then(setOverview)
-    })
-  }, [])
+  useEffect(
+    () =>
+      subscribeLoad(
+        (cb) => AdminService.subscribe(cb),
+        async () => {
+          try {
+            setOverview(await AdminService.getOverview())
+          } catch (err) {
+            console.warn('[AdminAi] overview failed', err)
+            setOverview({
+              revenueTotal: 0,
+              revenueB2C: 0,
+              revenueB2B: 0,
+              ordersTotal: 0,
+              pendingB2B: 0,
+              lowStock: [],
+              chart: [],
+              recentOrders: [],
+              activity: [],
+            })
+          }
+        },
+      ),
+    [],
+  )
 
   useEffect(() => {
     setMessages([{ id: 'welcome', role: 'assistant', text: t.adminAiWelcome }])
@@ -317,7 +337,7 @@ function AdminAiPage() {
   }
 
   if (!overview) {
-    return <LoadingState title={t.adminAiTitle} description={t.adminAiLead} />
+    return <PageSkeleton variant="ai" />
   }
 
   return (

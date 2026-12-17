@@ -1,7 +1,9 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { useEffect } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import { AnimatedOutlet, PageTransition } from './components/PageTransition'
+import { ProductService } from './services'
 import UnsereGeschichte from './pages/UnsereGeschichte/UnsereGeschichte'
 import KontoAuswaehlen from './pages/KontoAuswaehlen/KontoAuswaehlen'
 import LoginPage from './pages/Auth/LoginPage'
@@ -87,7 +89,16 @@ function PrivatkundenEntry() {
   return <Navigate to="/anmelden" replace />
 }
 
+function ProductDetailRoute() {
+  const { slug } = useParams()
+  return <ProductDetailPage key={slug} />
+}
+
 function App() {
+  useEffect(() => {
+    ProductService.ensureWarm().catch(() => {})
+  }, [])
+
   return (
     <BrowserRouter>
       <SeasonalThemeProvider>
@@ -176,7 +187,7 @@ function App() {
           <Route path="/" element={<Navigate to="/unsere-geschichte" replace />} />
           <Route path="/unsere-geschichte" element={<UnsereGeschichte />} />
           <Route path="/shop" element={<ShopPage />} />
-          <Route path="/shop/:slug" element={<ProductDetailPage />} />
+          <Route path="/shop/:slug" element={<ProductDetailRoute />} />
           <Route path="/warenkorb" element={<CartPage />} />
           <Route path="/bestellung" element={<CheckoutPage />} />
           <Route path="/bestellung/bestaetigung/:orderId" element={<OrderConfirmationPage />} />

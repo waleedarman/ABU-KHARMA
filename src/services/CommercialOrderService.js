@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Shared B2B commercial lifecycle.
  * One commercial order record is the source of truth for the business portal,
  * the ABU KHARMA admin dashboard. External delivery is updated manually by admin.
@@ -11,6 +11,9 @@ import { AdminAuth } from './AdminAuth'
 import { InventoryService } from './InventoryService'
 import { businessKeyFromSession, getDb, subscribeDb, updateDb } from './mockDb'
 import { NotificationService } from './NotificationService'
+import { supabase } from '../lib/supabaseClient'
+import { commercialToRow, mapCommercialRow } from '../lib/supabaseMappers'
+import { withTimeout } from '../lib/async'
 import {
   COMMERCIAL_FULFILLMENT_FLOW,
   COMMERCIAL_RULES,
@@ -162,12 +165,67 @@ function pushBusinessNotification(order, type, refId, title) {
   })
 }
 
-function writeOrder(orderId, mutator) {
-  const current = flattenCommercial().find((item) => item.id === orderId)
+async function syncCommercialRemote(order) {
+  if (!import.meta.env.VITE_SUPABASE_URL || !order) return
+  const userId = order.userId || getSession()?.userId || AdminAuth.getAdmin()?.userId
+  if (!userId && !order.businessKey?.startsWith('uid:')) return
+  const resolvedUserId = order.userId || (order.businessKey?.startsWith('uid:') ? order.businessKey.slice(4) : userId)
+  if (!resolvedUserId) return
+  const row = commercialToRow({ ...order, userId: resolvedUserId }, resolvedUserId)
+  try {
+    const result = await Promise.race([
+      supabase.from('commercial_orders').upsert(row),
+      new Promise((resolve) =>
+        setTimeout(() => resolve({ error: { message: 'sync timeout' } }), 8000),
+      ),
+    ])
+    if (result?.error) {
+      console.warn('[CommercialOrderService] supabase sync failed', result.error.message)
+    }
+  } catch (err) {
+    console.warn('[CommercialOrderService] supabase sync failed', err?.message || err)
+  }
+}
+
+async function fetchCommercialRemote({ userId = null, orderId = null } = {}) {
+  if (!import.meta.env.VITE_SUPABASE_URL) return []
+  return withTimeout(
+    (async () => {
+      let query = supabase.from('commercial_orders').select('*').order('created_at', { ascending: false })
+      if (userId) query = query.eq('user_id', userId)
+      if (orderId) query = query.eq('id', orderId)
+      const { data, error } = await query
+      if (error || !data) {
+        if (error) console.warn('[CommercialOrderService] remote fetch failed', error.message)
+        return []
+      }
+      return data.map(mapCommercialRow)
+    })(),
+    10000,
+    [],
+  )
+}
+
+async function writeOrder(orderId, mutator) {
+  let current = flattenCommercial().find((item) => item.id === orderId)
+  if (!current && import.meta.env.VITE_SUPABASE_URL) {
+    const remote = await fetchCommercialRemote({ orderId })
+    current = remote[0]
+    if (current) {
+      updateDb((db) => {
+        const key = current.businessKey || (current.userId ? `uid:${current.userId}` : 'unknown')
+        const list = Array.isArray(db.commercialOrders[key]) ? db.commercialOrders[key] : []
+        if (!list.some((item) => item.id === orderId)) {
+          db.commercialOrders = { ...db.commercialOrders, [key]: [current, ...list] }
+        }
+        return db
+      })
+    }
+  }
   if (!current) return { ok: false, reason: 'not-found' }
   let updated = null
   updateDb((db) => {
-    const key = current.businessKey
+    const key = current.businessKey || (current.userId ? `uid:${current.userId}` : 'unknown')
     const list = db.commercialOrders[key] || []
     db.commercialOrders[key] = list.map((item) => {
       if (item.id !== orderId) return item
@@ -176,7 +234,11 @@ function writeOrder(orderId, mutator) {
     })
     return db
   })
-  return updated ? { ok: true, order: normalizeOrder(updated) } : { ok: false, reason: 'not-found' }
+  if (updated) {
+    await syncCommercialRemote(updated)
+    return { ok: true, order: normalizeOrder(updated) }
+  }
+  return { ok: false, reason: 'not-found' }
 }
 
 function appendActivity(order, { actor, role, action, detail, status }) {
@@ -542,6 +604,13 @@ export const CommercialOrderService = {
   },
 
   async listForBusiness(businessKey = businessKeyFromSession(getSession())) {
+    const session = getSession()
+    if (import.meta.env.VITE_SUPABASE_URL) {
+      const remote = session?.userId
+        ? await fetchCommercialRemote({ userId: session.userId })
+        : []
+      return remote.map(normalizeOrder).sort((a, b) => b.createdAt - a.createdAt)
+    }
     ensureSeededDemoOrders()
     if (!businessKey) return []
     return (getDb().commercialOrders?.[businessKey] || [])
@@ -550,9 +619,8 @@ export const CommercialOrderService = {
   },
 
   async listAllPending() {
-    ensureSeededDemoOrders()
-    return flattenCommercial()
-      .map(normalizeOrder)
+    const all = await this.listAll()
+    return all
       .filter((order) =>
         [COMMERCIAL_STATUS.PENDING_REVIEW, COMMERCIAL_STATUS.AWAITING_CLARIFICATION].includes(order.status),
       )
@@ -560,11 +628,21 @@ export const CommercialOrderService = {
   },
 
   async listAll() {
+    if (import.meta.env.VITE_SUPABASE_URL) {
+      const remote = await fetchCommercialRemote()
+      // Remote mode: never fall back to local seed (avoids subscribe↔seed loops)
+      return remote.map(normalizeOrder).sort((a, b) => b.createdAt - a.createdAt)
+    }
     ensureSeededDemoOrders()
     return flattenCommercial().map(normalizeOrder).sort((a, b) => b.createdAt - a.createdAt)
   },
 
   async getById(orderId) {
+    if (import.meta.env.VITE_SUPABASE_URL && orderId) {
+      const remote = await fetchCommercialRemote({ orderId })
+      if (remote[0]) return normalizeOrder(remote[0])
+      return null
+    }
     ensureSeededDemoOrders()
     const found = flattenCommercial().find((order) => order.id === orderId || order.reference === orderId)
     return normalizeOrder(found)
@@ -594,7 +672,7 @@ export const CommercialOrderService = {
     if (!order || order.status !== COMMERCIAL_STATUS.PENDING_REVIEW) return { ok: false, reason: 'invalid-status' }
     const review = await this.inspectReview(orderId)
     if (!review.ok) return { ok: false, reason: 'review-incomplete', issues: review.issues }
-    return writeOrder(orderId, (item) =>
+    return await writeOrder(orderId, (item) =>
       appendActivity(
         { ...item, commercialStatus: COMMERCIAL_STATUS.PREPARING_OFFER },
         {
@@ -689,18 +767,26 @@ export const CommercialOrderService = {
       snapshotNote: 'No price has been set. Abu Kharma will prepare a commercial offer.',
     }
 
+    if (session.userId) {
+      order.userId = session.userId
+      order.businessKey = `uid:${session.userId}`
+    }
+
     updateDb((db) => {
-      const list = Array.isArray(db.commercialOrders[businessKey]) ? db.commercialOrders[businessKey] : []
-      db.commercialOrders = { ...db.commercialOrders, [businessKey]: [order, ...list].slice(0, 80) }
+      const key = order.businessKey || businessKey
+      const list = Array.isArray(db.commercialOrders[key]) ? db.commercialOrders[key] : []
+      db.commercialOrders = { ...db.commercialOrders, [key]: [order, ...list].slice(0, 80) }
       pushAdminNote(db, {
         type: 'b2b-request',
         refId: order.id,
-        title: 'طلب تجاري جديد',
+        title: 'Ø·Ù„Ø¨ ØªØ¬Ø§Ø±ÙŠ Ø¬Ø¯ÙŠØ¯',
         text: order.reference,
         href: `/admin/b2b-bestellungen?q=${order.id}`,
       })
       return db
     })
+
+    await syncCommercialRemote(order)
 
     return { ok: true, order: normalizeOrder(order) }
   },
@@ -712,7 +798,7 @@ export const CommercialOrderService = {
     if (!gate.ok) return gate
     if (order.status !== COMMERCIAL_STATUS.AWAITING_CLARIFICATION) return { ok: false, reason: 'invalid-status' }
     if (!String(message || '').trim()) return { ok: false, reason: 'message' }
-    const result = writeOrder(orderId, (item) =>
+    const result = await writeOrder(orderId, (item) =>
       appendActivity(
         {
           ...item,
@@ -750,7 +836,7 @@ export const CommercialOrderService = {
     if (!address.street || !address.postalCode || !address.city) return { ok: false, reason: 'address' }
     if (!/^\d{5}$/.test(String(address.postalCode))) return { ok: false, reason: 'postal' }
     const wasOffered = [COMMERCIAL_STATUS.OFFER_SENT, COMMERCIAL_STATUS.REVISION_REQUESTED].includes(order.status)
-    const result = writeOrder(orderId, (item) => {
+    const result = await writeOrder(orderId, (item) => {
       const offers = (item.offers || []).map((offer) =>
         offer.version === item.currentOfferVersion && offer.status === 'sent'
           ? { ...offer, status: 'superseded', supersededAt: Date.now(), supersededReason: 'request_changed' }
@@ -824,7 +910,7 @@ export const CommercialOrderService = {
       simulated: true,
       note: 'Demonstration agreement. Electronic approval is not a certified legal signature.',
     }
-    const result = writeOrder(orderId, (item, db) => {
+    const result = await writeOrder(orderId, (item, db) => {
       const offers = (item.offers || []).map((row) =>
         row.version === offer.version ? { ...row, status: 'accepted', acceptedAt: Date.now() } : row,
       )
@@ -845,7 +931,7 @@ export const CommercialOrderService = {
         pushAdminNote(db, {
           type: 'offer-accepted',
           refId: `${orderId}:accepted`,
-          title: 'قبل العميل العرض',
+          title: 'Ù‚Ø¨Ù„ Ø§Ù„Ø¹Ù…ÙŠÙ„ Ø§Ù„Ø¹Ø±Ø¶',
           text: order.reference,
           href: `/admin/b2b-bestellungen?q=${orderId}`,
         })
@@ -863,7 +949,7 @@ export const CommercialOrderService = {
     if (order.status !== COMMERCIAL_STATUS.OFFER_SENT) {
       return { ok: false, reason: 'invalid-status' }
     }
-    const result = writeOrder(orderId, (item) =>
+    const result = await writeOrder(orderId, (item) =>
       appendActivity(
         { ...item, rejectionReason: String(reason || '').trim() },
         {
@@ -880,7 +966,7 @@ export const CommercialOrderService = {
         pushAdminNote(db, {
           type: 'offer-rejected',
           refId: `${orderId}:rejected`,
-          title: 'رفض العميل العرض',
+          title: 'Ø±ÙØ¶ Ø§Ù„Ø¹Ù…ÙŠÙ„ Ø§Ù„Ø¹Ø±Ø¶',
           text: order.reference,
           href: `/admin/b2b-bestellungen?q=${orderId}`,
         })
@@ -897,7 +983,7 @@ export const CommercialOrderService = {
     if (!gate.ok) return gate
     if (order.status !== COMMERCIAL_STATUS.OFFER_SENT) return { ok: false, reason: 'invalid-status' }
     if (!String(comments || '').trim()) return { ok: false, reason: 'message' }
-    const result = writeOrder(orderId, (item) =>
+    const result = await writeOrder(orderId, (item) =>
       appendActivity(
         {
           ...item,
@@ -917,7 +1003,7 @@ export const CommercialOrderService = {
         pushAdminNote(db, {
           type: 'revision-requested',
           refId: `${orderId}:rev:${Date.now()}`,
-          title: 'طلب تعديل على العرض',
+          title: 'Ø·Ù„Ø¨ ØªØ¹Ø¯ÙŠÙ„ Ø¹Ù„Ù‰ Ø§Ù„Ø¹Ø±Ø¶',
           text: order.reference,
           href: `/admin/b2b-bestellungen?q=${orderId}`,
         })
@@ -936,7 +1022,7 @@ export const CommercialOrderService = {
     if (order.receipt?.status === 'issue_reported') return { ok: false, reason: 'delivery-issue-open' }
     const problem = String(issue || '').trim()
     if (order.receipt?.status === 'resolved' && problem) return { ok: false, reason: 'delivery-issue-resolved' }
-    const result = writeOrder(orderId, (item) =>
+    const result = await writeOrder(orderId, (item) =>
       appendActivity(
         {
           ...item,
@@ -961,7 +1047,7 @@ export const CommercialOrderService = {
         pushAdminNote(db, {
           type: problem ? 'delivery-issue' : 'receipt-confirmed',
           refId: `${orderId}:receipt`,
-          title: problem ? 'مشكلة تسليم' : 'أكد العميل الاستلام',
+          title: problem ? 'Ù…Ø´ÙƒÙ„Ø© ØªØ³Ù„ÙŠÙ…' : 'Ø£ÙƒØ¯ Ø§Ù„Ø¹Ù…ÙŠÙ„ Ø§Ù„Ø§Ø³ØªÙ„Ø§Ù…',
           text: order.reference,
           href: `/admin/b2b-bestellungen?q=${orderId}`,
         })
@@ -1005,7 +1091,7 @@ export const CommercialOrderService = {
     if (!String(message || '').trim()) return { ok: false, reason: 'message' }
     const order = await this.getById(orderId)
     if (!order || order.status !== COMMERCIAL_STATUS.PENDING_REVIEW) return { ok: false, reason: 'invalid-status' }
-    const result = writeOrder(orderId, (item) =>
+    const result = await writeOrder(orderId, (item) =>
       appendActivity(
         { ...item, clarification: { question: message.trim(), askedAt: Date.now() } },
         {
@@ -1021,7 +1107,7 @@ export const CommercialOrderService = {
       NotificationService.notifyBusiness(order.businessKey, {
         type: 'clarification',
         refId: orderId,
-        title: 'Rückfrage zur Handelsanfrage',
+        title: 'RÃ¼ckfrage zur Handelsanfrage',
         text: order.reference,
         href: `/unternehmen/auftraege/${orderId}`,
       })
@@ -1035,7 +1121,7 @@ export const CommercialOrderService = {
     const order = await this.getById(orderId)
     if (!order || TERMINAL.has(order.status) || order.confirmedByAdmin) return { ok: false, reason: 'invalid-status' }
     if (!String(reason || '').trim()) return { ok: false, reason: 'reason' }
-    const result = writeOrder(orderId, (item) =>
+    const result = await writeOrder(orderId, (item) =>
       appendActivity(
         { ...item, rejectionReason: reason.trim() },
         {
@@ -1104,7 +1190,7 @@ export const CommercialOrderService = {
       savedAt: Date.now(),
       sentAt: send ? Date.now() : null,
     }
-    const result = writeOrder(orderId, (item) => {
+    const result = await writeOrder(orderId, (item) => {
       const offers = [...(item.offers || []).filter((row) => row.status !== 'draft' && row.version !== offer.version)]
       if (!send) {
         const withoutDraft = offers.filter((row) => row.version !== offer.version)
@@ -1138,7 +1224,7 @@ export const CommercialOrderService = {
         type: order.offers?.length ? 'offer-revised' : 'offer-received',
         refId: `${orderId}:v${offer.version}`,
         title: order.offers?.some((item) => item.status === 'sent' || item.status === 'superseded')
-          ? 'Überarbeitetes Angebot'
+          ? 'Ãœberarbeitetes Angebot'
           : 'Handelsangebot erhalten',
         text: order.reference,
         href: `/unternehmen/auftraege/${orderId}`,
@@ -1169,7 +1255,7 @@ export const CommercialOrderService = {
       recordedAt: Date.now(),
       note: 'Simulated payment record. No real charge was processed.',
     }
-    return writeOrder(orderId, (item, db) => {
+    return await writeOrder(orderId, (item, db) => {
       db.paymentRecords = { ...(db.paymentRecords || {}), [orderId]: payment }
       return appendActivity(
         { ...item, payment, paymentStatus: payment.status },
@@ -1231,7 +1317,7 @@ export const CommercialOrderService = {
       status: 'accepted',
       locked: true,
     }
-    const result = writeOrder(orderId, (item, db) => {
+    const result = await writeOrder(orderId, (item, db) => {
       db.commercialAgreements = { ...(db.commercialAgreements || {}), [agreement.id]: agreement }
       db.paymentRecords = { ...(db.paymentRecords || {}), [orderId]: payment }
       db.supplyContracts = db.supplyContracts || {}
@@ -1290,7 +1376,7 @@ export const CommercialOrderService = {
     const snapshot = await inventorySnapshot(order.items)
     const shortages = snapshot.lines.filter((line) => line.shortage > 0)
     if (shortages.length) {
-      return writeOrder(orderId, (item) =>
+      const shortageWrite = await writeOrder(orderId, (item) =>
         appendActivity(
           {
             ...item,
@@ -1305,7 +1391,8 @@ export const CommercialOrderService = {
             status: COMMERCIAL_STATUS.IN_PRODUCTION,
           },
         ),
-      ).ok
+      )
+      return shortageWrite.ok
         ? { ok: true, needsProduction: true, shortages, order: await this.getById(orderId) }
         : { ok: false, reason: 'not-found' }
     }
@@ -1316,7 +1403,7 @@ export const CommercialOrderService = {
       }))
     const reserved = await InventoryService.reserve(lines)
     if (!reserved.ok) return { ok: false, reason: 'inventory', issues: reserved.issues }
-    return writeOrder(orderId, (item) =>
+    return await writeOrder(orderId, (item) =>
       appendActivity(
         {
           ...item,
@@ -1344,7 +1431,7 @@ export const CommercialOrderService = {
     }
     if (patch.status !== 'packaging') return { ok: false, reason: 'production-step' }
     const nextStatus = COMMERCIAL_STATUS.PACKAGING
-    return writeOrder(orderId, (item) =>
+    return await writeOrder(orderId, (item) =>
       appendActivity(
         {
           ...item,
@@ -1372,7 +1459,7 @@ export const CommercialOrderService = {
     const allocated = new Map((order.inventoryAllocation?.lines || []).map((line) => [`${line.productId}:${line.sizeId}`, Number(line.qty) || 0]))
     const fullyAllocated = order.items.every((line) => allocated.get(`${line.productId}:${line.sizeId}`) === Number(line.units))
     if (!order.inventoryAllocation?.allocatedAt || !fullyAllocated) return { ok: false, reason: 'inventory-incomplete' }
-    const result = writeOrder(orderId, (item) =>
+    const result = await writeOrder(orderId, (item) =>
       appendActivity(
         { ...item, productionStatus: 'ready', readyAt: Date.now() },
         {
@@ -1403,7 +1490,7 @@ export const CommercialOrderService = {
       sizeId: line.sizeId,
       qty: line.shortage,
     })))
-    writeOrder(orderId, (item) => appendActivity(
+    await writeOrder(orderId, (item) => appendActivity(
       {
         ...item,
         production: { ...(item.production || {}), completedAt: Date.now(), completedLines: shortages },
@@ -1461,7 +1548,7 @@ export const CommercialOrderService = {
     if (order.inventoryAllocation?.allocatedAt && !order.inventoryAllocation.releasedAt) {
       await InventoryService.release(order.inventoryAllocation.lines || [])
     }
-    const result = writeOrder(orderId, (item, db) => {
+    const result = await writeOrder(orderId, (item, db) => {
       if (item.agreement?.id) {
         db.commercialAgreements = {
           ...(db.commercialAgreements || {}),
@@ -1543,7 +1630,7 @@ export const CommercialOrderService = {
       events: [{ at: Date.now(), action: 'ready_for_pickup', note: 'Shipment handoff to external carrier is coordinated by WhatsApp.' }],
       proofOfDelivery: null,
     }
-    const result = writeOrder(orderId, (item, db) => {
+    const result = await writeOrder(orderId, (item, db) => {
       db.commercialShipments = { ...(db.commercialShipments || {}), [shipment.id]: shipment }
       return appendActivity(
         { ...item, shipment, shipmentId: shipment.id, shipmentStatus: COMMERCIAL_STATUS.READY_FOR_PICKUP },
@@ -1595,7 +1682,7 @@ export const CommercialOrderService = {
         trackingNumber: String(payload.trackingNumber || order.shipment.trackingNumber || '').trim(),
       }],
     }
-    const result = writeOrder(orderId, (item, db) => {
+    const result = await writeOrder(orderId, (item, db) => {
       db.commercialShipments = { ...(db.commercialShipments || {}), [shipment.id]: shipment }
       return appendActivity(
         { ...item, shipment, shipmentStatus: nextStatus },
@@ -1622,7 +1709,7 @@ export const CommercialOrderService = {
     if (!order || order.receipt?.status !== 'issue_reported') return { ok: false, reason: 'delivery-issue-required' }
     const note = String(resolution || '').trim()
     if (!note) return { ok: false, reason: 'resolution-required' }
-    const result = writeOrder(orderId, (item) => appendActivity(
+    const result = await writeOrder(orderId, (item) => appendActivity(
       {
         ...item,
         receipt: { ...item.receipt, status: 'resolved', resolution: note, resolvedAt: Date.now() },
@@ -1646,7 +1733,7 @@ export const CommercialOrderService = {
     if (!order?.agreement || !order.confirmedByAdmin) return { ok: false, reason: 'agreement-required' }
     if (order.invoiceId) {
       const status = order.paymentStatus === PAYMENT_STATUS.SIMULATED_PAID ? 'paid-demo' : 'due-demo'
-      const refreshed = writeOrder(orderId, (item, db) => {
+      const refreshed = await writeOrder(orderId, (item, db) => {
         const list = db.businessInvoices[item.businessKey] || []
         db.businessInvoices = {
           ...db.businessInvoices,
@@ -1667,7 +1754,7 @@ export const CommercialOrderService = {
       return { ok: true, duplicate: true, order: refreshed.order || order }
     }
     const invoice = invoiceRecord(order, order.paymentStatus)
-    return writeOrder(orderId, (item, db) => {
+    return await writeOrder(orderId, (item, db) => {
       const list = db.businessInvoices[item.businessKey] || []
       db.businessInvoices = { ...db.businessInvoices, [item.businessKey]: [invoice, ...list] }
       return appendActivity(
