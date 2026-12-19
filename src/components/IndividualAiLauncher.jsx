@@ -45,7 +45,10 @@ export default function IndividualAiLauncher() {
   if (excludedPaths.some((path) => location.pathname.startsWith(path))) return null
 
   const recipeHref = `/ki-assistent?prompt=${encodeURIComponent(t.aiWidgetRecipePrompt)}`
-  const oilHref = `/ki-assistent?prompt=${encodeURIComponent(t.aiWidgetOilPrompt)}`
+  const businessHref = `/ki-assistent?prompt=${encodeURIComponent(t.aiWidgetBusinessPrompt)}`
+  const bizBenefitsHref = `/ki-assistent?prompt=${encodeURIComponent(t.aiWidgetBizBenefitsPrompt)}`
+  const supplyHref = `/ki-assistent?prompt=${encodeURIComponent(t.aiWidgetSupplyPrompt)}`
+  const deliveryHref = `/ki-assistent?prompt=${encodeURIComponent(t.aiWidgetDeliveryPrompt)}`
 
   return (
     <div className={`ak-ai-launcher${isChristmas ? ' is-christmas' : ''}${open ? ' is-open' : ''}`} dir={isRtl ? 'rtl' : 'ltr'}>
@@ -64,7 +67,10 @@ export default function IndividualAiLauncher() {
           <p className="ak-ai-launcher__message">{t.aiWidgetMessage}</p>
           <div className="ak-ai-launcher__suggestions">
             <Link to={recipeHref} onClick={() => setOpen(false)}>{t.aiWidgetRecipe}<span aria-hidden="true">↗</span></Link>
-            <Link to={oilHref} onClick={() => setOpen(false)}>{t.aiWidgetOil}<span aria-hidden="true">↗</span></Link>
+            <Link to={businessHref} onClick={() => setOpen(false)}>{t.aiWidgetBusiness}<span aria-hidden="true">↗</span></Link>
+            <Link to={bizBenefitsHref} onClick={() => setOpen(false)}>{t.aiWidgetBizBenefits}<span aria-hidden="true">↗</span></Link>
+            <Link to={supplyHref} onClick={() => setOpen(false)}>{t.aiWidgetSupply}<span aria-hidden="true">↗</span></Link>
+            <Link to={deliveryHref} onClick={() => setOpen(false)}>{t.aiWidgetDelivery}<span aria-hidden="true">↗</span></Link>
           </div>
           <Link className="ak-ai-launcher__cta" to="/ki-assistent" onClick={() => setOpen(false)}>
             <AssistantMark />{t.aiWidgetCta}<span aria-hidden="true">→</span>

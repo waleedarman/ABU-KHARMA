@@ -384,11 +384,24 @@ export const siteDe = {
   aiWidgetOpenLabel: 'Abu Kharma AI-Assistent öffnen',
   aiWidgetCloseLabel: 'AI-Assistent schließen',
   aiWidgetReady: 'Bereit zu helfen',
-  aiWidgetMessage: 'Fragen zu Qizha oder Schwarzkümmelöl? Ich helfe bei Rezepten, Anwendung und Produktauswahl.',
+  aiWidgetMessage:
+    'Rezept, Produktwahl oder Business-Interesse? Ich helfe Privatkunden und Unternehmen — klar und praxisnah.',
   aiWidgetRecipe: 'Rezeptidee erhalten',
   aiWidgetRecipePrompt: 'Schlagen Sie mir ein einfaches Rezept mit Qizha oder Schwarzkümmelöl vor.',
   aiWidgetOil: 'Anwendung des Öls',
   aiWidgetOilPrompt: 'Wie kann ich Schwarzkümmelöl im Alltag verwenden?',
+  aiWidgetBusiness: 'Für Unternehmen',
+  aiWidgetBusinessPrompt:
+    'Wir sind ein Unternehmen und möchten Schwarzkümmelöl oder Qizha im Sortiment / als Rohstoff prüfen. Was passt besser — gefiltert oder ungefiltert — und wie starten wir eine Großhandelsanfrage?',
+  aiWidgetBizBenefits: 'Was bringt uns das?',
+  aiWidgetBizBenefitsPrompt:
+    'Wir sind ein Unternehmen in Deutschland. Wobei hilft uns Abu Kharma konkret — Herkunft, Produkte, Sortiment und Differenzierung?',
+  aiWidgetSupply: 'Lieferweg & Schritte',
+  aiWidgetSupplyPrompt:
+    'Erklären Sie die kommerzielle Lieferkette von Abu Kharma: Anfrage (E-Mail/Telefon), PDF-Angebot, Auftragsbestätigung, Produktion in Nablus, Versand (Standard/Express), After-Sales und Tipp zur vierteljährlichen Nachbestellung.',
+  aiWidgetDelivery: 'Lieferung zum Betrieb',
+  aiWidgetDeliveryPrompt:
+    'Wir sind ein Unternehmen und möchten wissen, wie die Lieferung zu uns funktioniert. Fragen Sie zuerst nach unserem Standort (Land/Stadt). Danach nennen Sie die passende Versandoption und die von Abu Kharma festgelegte Lieferdauer für diesen Ort — nicht alle Regionen auf einmal.',
   aiWidgetCta: 'AI-Assistent öffnen',
   aiWelcomePrompt: 'Wie kann ich Ihnen helfen?',
   aiWidgetQizha: 'Ideen mit Qizha',
@@ -812,11 +825,24 @@ export const siteEn = {
   aiWidgetOpenLabel: 'Open Abu Kharma AI assistant',
   aiWidgetCloseLabel: 'Close AI assistant',
   aiWidgetReady: 'Ready to help',
-  aiWidgetMessage: 'Questions about Qizha or black seed oil? I can help with recipes, product use, and choosing the right product.',
+  aiWidgetMessage:
+    'Recipe, product choice, or business interest? I help consumers and companies — clear and practical.',
   aiWidgetRecipe: 'Suggest a simple recipe',
   aiWidgetRecipePrompt: 'Suggest a simple recipe with Qizha or black seed oil.',
   aiWidgetOil: 'Using the oil',
   aiWidgetOilPrompt: 'How can I use black seed oil in everyday meals?',
+  aiWidgetBusiness: 'For business',
+  aiWidgetBusinessPrompt:
+    'We are a company evaluating black seed oil or Qizha for our assortment / as an ingredient. What fits better — filtered or unfiltered — and how do we start a wholesale inquiry?',
+  aiWidgetBizBenefits: 'How does this help us?',
+  aiWidgetBizBenefitsPrompt:
+    'We are a company in Germany. How does Abu Kharma help us concretely — origin, products, assortment, and differentiation?',
+  aiWidgetSupply: 'Supply path & steps',
+  aiWidgetSupplyPrompt:
+    'Explain Abu Kharma’s commercial supply process: inquiry (email/phone), PDF quote, order confirmation, Nablus production, shipping (standard/express), after-sales, and the tip about a quarterly refill schedule.',
+  aiWidgetDelivery: 'Delivery to your business',
+  aiWidgetDeliveryPrompt:
+    'We are a company and want to know how delivery to us works. Ask for our location first (country/city). Then give only the matching shipping option and the delivery time Abu Kharma assigns for that place — do not list every region at once.',
   aiWidgetCta: 'Open AI assistant',
   aiWelcomePrompt: 'How can I help you?',
   aiWidgetQizha: 'Ideas with Qizha',
@@ -1239,11 +1265,24 @@ export const siteAr = {
   aiWidgetOpenLabel: 'فتح مساعد أبو خرمة الذكي',
   aiWidgetCloseLabel: 'إغلاق المساعد الذكي',
   aiWidgetReady: 'جاهز للمساعدة',
-  aiWidgetMessage: 'بدك مساعدة في القزحة أو زيت الحبة السوداء؟ بساعدك بوصفات واستخدام المنتجات واختيار المناسب.',
+  aiWidgetMessage:
+    'وصفة، اختيار منتج، أو اهتمام تجاري؟ بساعد الأفراد والشركات — بوضوح وبشكل عملي.',
   aiWidgetRecipe: 'اقترح وصفة بسيطة',
   aiWidgetRecipePrompt: 'اقترح وصفة بسيطة باستخدام القزحة أو زيت الحبة السوداء.',
   aiWidgetOil: 'طريقة استخدام الزيت',
   aiWidgetOilPrompt: 'كيف أستخدم زيت الحبة السوداء في الأكل اليومي؟',
+  aiWidgetBusiness: 'للشركات',
+  aiWidgetBusinessPrompt:
+    'نحن شركة ونريد دراسة زيت الحبة السوداء أو القزحة للصنف / كمادة أولية. أيهما أنسب — مصفّى أم غير مصفّى — وكيف نبدأ طلب جملة؟',
+  aiWidgetBizBenefits: 'بشو بفيدنا؟',
+  aiWidgetBizBenefitsPrompt:
+    'نحن شركة في ألمانيا. بشو بفيدنا أبو خرمة عمليًا — الأصل، المنتجات، التشكيلة، والتميّز؟',
+  aiWidgetSupply: 'طريق التوريد والخطوات',
+  aiWidgetSupplyPrompt:
+    'اشرح عملية التوريد لمنتجات أبو خرما: طلبية المنتجات (بريد/هاتف)، عرض السعر PDF، تأكيد الطلب، الإنتاج والتعبئة في نابلس، الشحن (عادي/سريع)، ما بعد البيع، ونصيحة إعادة التعبئة كل ثلاثة أشهر.',
+  aiWidgetDelivery: 'التوصيل لعملك',
+  aiWidgetDeliveryPrompt:
+    'نحن شركة وبدنا نعرف طريقة التوصيل إلينا. اسأل أولًا عن موقعنا (الدولة/المدينة). بعد ما نحدد الموقع، أعطِ خيار الشحن المناسب والمدة اللي بتحددها شركة أبو خرما لهذا المكان — بدون ما تسرد كل المناطق دفعة واحدة.',
   aiWidgetCta: 'افتح المساعد الذكي',
   aiWelcomePrompt: 'كيف بقدر أساعدك؟',
   aiWidgetQizha: 'أفكار بالقزحة',

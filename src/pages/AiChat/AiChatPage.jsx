@@ -213,6 +213,10 @@ function AiChatPage() {
   const suggestions = [
     { id: 'recipe', label: t.aiWidgetRecipe, prompt: t.aiWidgetRecipePrompt },
     { id: 'oil', label: t.aiWidgetOil, prompt: t.aiWidgetOilPrompt },
+    { id: 'business', label: t.aiWidgetBusiness, prompt: t.aiWidgetBusinessPrompt },
+    { id: 'bizBenefits', label: t.aiWidgetBizBenefits, prompt: t.aiWidgetBizBenefitsPrompt },
+    { id: 'supply', label: t.aiWidgetSupply, prompt: t.aiWidgetSupplyPrompt },
+    { id: 'delivery', label: t.aiWidgetDelivery, prompt: t.aiWidgetDeliveryPrompt },
     { id: 'qizha', label: t.aiWidgetQizha, prompt: t.aiWidgetQizhaPrompt },
     { id: 'benefits', label: t.aiWidgetBenefits, prompt: t.aiWidgetBenefitsPrompt },
   ]

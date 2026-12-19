@@ -156,9 +156,9 @@ export const storyDe = {
   storyFaqA6:
     'Optional Willkommensspiel, Rabatt nach fünf qualifizierenden Käufen, Gratisflasche nach neun — gemäß konfigurierter Regeln.',
 
-  storyAiTitle: 'Welches Schwarzkümmelöl passt zu Ihnen?',
+  storyAiTitle: 'Privatkunde oder Unternehmen?',
   storyAiText:
-    'Unser KI-Berater hilft Ihnen, die passende Variante für Ihre Bedürfnisse zu finden – schnell, einfach und persönlich.',
+    'Unser KI-Berater hilft bei Rezepten und Produktwahl — und gibt Unternehmen eine klare Orientierung zu Sortiment und Großhandelsanfrage.',
   storyAiIllustrationAlt: 'KI-Berater',
   storyAiCta: 'Jetzt beraten lassen',
 
@@ -400,9 +400,9 @@ export const storyEn = {
   storyFaqA6:
     'Optional welcome game, discount after five qualifying purchases, free bottle after nine — per configured rules.',
 
-  storyAiTitle: 'Which black seed oil suits you?',
+  storyAiTitle: 'Consumer or business?',
   storyAiText:
-    'Our AI advisor helps you find the right variant for your needs — fast, simple, and personal.',
+    'Our AI advisor helps with recipes and product choice — and gives companies clear guidance on assortment fit and starting a wholesale inquiry.',
   storyAiIllustrationAlt: 'AI advisor',
   storyAiCta: 'Get advice now',
 
@@ -642,8 +642,9 @@ export const storyAr = {
   storyFaqA6:
     'لعبة ترحيب اختيارية، خصم بعد خمسة مشتريات مؤهّلة، وزجاجة مجانية بعد تسعة — وفق القواعد المضبوطة.',
 
-  storyAiTitle: 'أي زيت حبة سوداء يناسبك؟',
-  storyAiText: 'مساعدنا الذكي يساعدك في اختيار النوع المناسب لاحتياجاتك — بسرعة وبساطة وبشكل شخصي.',
+  storyAiTitle: 'فرد أم شركة؟',
+  storyAiText:
+    'مساعدنا الذكي يساعدك بالوصفات واختيار المنتج — وكمان يوجّه الشركات لصنف مناسب وبداية طلب الجملة.',
   storyAiIllustrationAlt: 'المستشار الذكي',
   storyAiCta: 'احصل على استشارة',
 
