@@ -1,9 +1,5 @@
-import { useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
-import gsap from 'gsap'
-import { useGSAP } from '@gsap/react'
-
-gsap.registerPlugin(useGSAP)
 
 function prefersReducedMotion() {
   if (typeof window === 'undefined') return false
@@ -11,61 +7,32 @@ function prefersReducedMotion() {
 }
 
 /**
- * Light fade + rise when a route page opens.
+ * CSS page enter (opacity + rise). Scrolls main content to top without
+ * disturbing sidebar scroll position.
  */
 export function PageTransition({ children, className = '' }) {
   const rootRef = useRef(null)
+  const { pathname } = useLocation()
 
-  useGSAP(
-    () => {
-      const el = rootRef.current
-      if (!el) return
+  useLayoutEffect(() => {
+    const adminMain = document.querySelector('.ak-admin__main')
+    // Instant jump — perceived as snappy, not a floating smooth scroll.
+    if (adminMain) adminMain.scrollTop = 0
+    else window.scrollTo(0, 0)
 
-      if (typeof window !== 'undefined') {
-        const adminMain = document.querySelector('.ak-admin__main')
-        const reduced = prefersReducedMotion()
-        if (adminMain) {
-          adminMain.scrollTo({ top: 0, left: 0, behavior: reduced ? 'auto' : 'smooth' })
-        } else {
-          window.scrollTo({ top: 0, left: 0, behavior: reduced ? 'auto' : 'smooth' })
-        }
-      }
+    const el = rootRef.current
+    if (!el || prefersReducedMotion()) return undefined
 
-      // Always start from a killable tween; never leave the route stuck invisible
-      // (React Strict Mode / fast navigation can interrupt mid-fade).
-      const reveal = () => {
-        gsap.set(el, { clearProps: 'opacity,visibility,transform,filter' })
-      }
-
-      if (prefersReducedMotion()) {
-        reveal()
-        return reveal
-      }
-
-      const tween = gsap.fromTo(
-        el,
-        { autoAlpha: 0.001, y: 8 },
-        {
-          autoAlpha: 1,
-          y: 0,
-          duration: 0.42,
-          ease: 'sine.out',
-          overwrite: 'auto',
-          immediateRender: true,
-          onInterrupt: reveal,
-        },
-      )
-
-      return () => {
-        tween.kill()
-        reveal()
-      }
-    },
-    { scope: rootRef },
-  )
+    // Retrigger CSS enter on every pathname change.
+    el.classList.remove('ak-page-transition--run')
+    // force reflow
+    void el.offsetWidth
+    el.classList.add('ak-page-transition--run')
+    return undefined
+  }, [pathname])
 
   return (
-    <div ref={rootRef} className={`ak-page-transition ${className}`.trim()}>
+    <div ref={rootRef} className={`ak-page-transition ak-page-transition--run ${className}`.trim()}>
       {children}
     </div>
   )

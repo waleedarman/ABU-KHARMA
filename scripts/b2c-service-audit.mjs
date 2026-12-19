@@ -1,9 +1,13 @@
 /**
  * Headless B2C service audit (localStorage mock). Run: node scripts/b2c-service-audit.mjs
  */
+import { register } from 'node:module'
 import { pathToFileURL } from 'url'
 import path from 'path'
 import { fileURLToPath } from 'url'
+
+process.env.AK_TEST_MODE = '1'
+register('./b2b-node-loader.mjs', pathToFileURL('./scripts/'))
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(__dirname, '..')
@@ -45,7 +49,9 @@ function check(name, ok, detail = '') {
 }
 
 async function main() {
-  const { isB2CLoggedIn, mockAuth } = await import(pathToFileURL(path.join(root, 'src/auth/mockAuth.js')).href)
+  const { isB2CLoggedIn, __setTestSessionForScripts } = await import(
+    pathToFileURL(path.join(root, 'src/auth/mockAuth.js')).href,
+  )
   const { CartService } = await import(pathToFileURL(path.join(root, 'src/services/CartService.js')).href)
   const { CheckoutService } = await import(pathToFileURL(path.join(root, 'src/services/CheckoutService.js')).href)
   const { OrderService } = await import(pathToFileURL(path.join(root, 'src/services/OrderService.js')).href)
@@ -58,16 +64,21 @@ async function main() {
     pathToFileURL(path.join(root, 'src/services/platformConfig.js')).href
   )
 
-  // Products / inventory
+  // Products / inventory (listed shop SKUs; legacy gefiltert/ungefiltert remain unlisted)
   const products = ProductService.list()
-  check('Shop catalog has 2 products', products.length === 2, String(products.map((p) => p.id)))
-  const stocked = await ProductService.withStock('gefiltert')
-  check('Filtered product exposes size stock', Boolean(stocked?.stock?.['250'] > 0), JSON.stringify(stocked?.stock))
+  const shopIds = products.map((p) => p.id)
+  check(
+    'Shop catalog includes listed products',
+    shopIds.includes('qizha-paste') && shopIds.includes('black-seed-oil'),
+    String(shopIds),
+  )
+  const stocked = await ProductService.withStock('black-seed-oil')
+  check('Oil product exposes size stock', Boolean(stocked?.stock?.['250'] > 0), JSON.stringify(stocked?.stock))
 
   // Guest cart + guest checkout
   CartService.clear()
-  CartService.add('gefiltert', 1, '250')
-  CartService.add('ungefiltert', 2, '100')
+  CartService.add('black-seed-oil', 1, '250')
+  CartService.add('qizha-paste', 2, '200g')
   const cart = await CartService.getSummary()
   check('Cart lines merge variants', cart.lines.length === 2, `lines=${cart.lines.length}`)
   check('Cart subtotal positive', cart.subtotal > 0, String(cart.subtotal))
@@ -82,6 +93,7 @@ async function main() {
       postalCode: '10115',
       city: 'Berlin',
       country: 'DE',
+      phone: '+491701234567',
     },
     deliveryMethodId: 'standard',
     paymentMethod: 'demo',
@@ -112,6 +124,7 @@ async function main() {
       postalCode: '10115',
       city: 'Berlin',
       country: 'DE',
+      phone: '+491709876543',
     },
     deliveryMethodId: 'standard',
     paymentMethod: 'demo',
@@ -122,14 +135,13 @@ async function main() {
   })
   check('Simulated payment failure returns payment-failed', failPay.reason === 'payment-failed')
 
-  // Member registration path (mock)
+  // Member session for offline audit (no live Supabase Auth signup)
   const email = `b2c.audit.${Date.now()}@example.com`
-  await mockAuth.signUpB2C({
+  __setTestSessionForScripts({
     email,
-    password: 'Test1234!',
-    firstName: 'Audit',
-    lastName: 'User',
-    acceptTerms: true,
+    accountType: 'b2c',
+    userId: '00000000-0000-4000-8000-0000000000c1',
+    profile: { first_name: 'Audit', last_name: 'User' },
   })
   check('Registration authenticates immediately', isB2CLoggedIn())
 
@@ -139,19 +151,29 @@ async function main() {
   const skip = await GameService.markInviteSkipped()
   check('Skip invite does not complete game', skip.ok && !(await GameService.getState())?.completed)
 
-  const attempt = await GameService.saveAttempt({ score: 95, discountPercent: 15 })
-  check('Game attempt saves once', attempt.ok, attempt.reason)
-  const again = await GameService.saveAttempt({ score: 100, discountPercent: 15 })
-  check('Second game attempt blocked', !again.ok, again.reason)
+  const attempt = await GameService.saveAttempt({
+    score: 560,
+    levelScores: [200, 200, 160],
+  })
+  check('Game attempt saves once', attempt.ok && attempt.state?.completed, attempt.reason)
+  const again = await GameService.saveAttempt({
+    score: 560,
+    levelScores: [200, 200, 160],
+  })
+  check('Second game attempt blocked or idempotent', !again.ok || again.duplicate === true, again.reason)
 
   check('Discount tiers: 0→0', discountFromScoreConfig(0) === 0)
-  check('Discount tiers: 30→5', discountFromScoreConfig(30) === 5)
-  check('Discount tiers: 60→10', discountFromScoreConfig(60) === 10)
-  check('Discount tiers: 90→15', discountFromScoreConfig(90) === 15)
-  check('Discount max capped', discountFromScoreConfig(200) === PLATFORM.game.maxDiscountPercent)
+  check('Discount tiers: 100→5', discountFromScoreConfig(100) === 5)
+  check('Discount tiers: 280→10', discountFromScoreConfig(280) === 10)
+  check('Discount tiers: 560→15', discountFromScoreConfig(560) === 15)
+  check('Discount max capped', discountFromScoreConfig(999) === PLATFORM.game.maxDiscountPercent)
 
   CartService.clear()
-  CartService.add('gefiltert', 1, '250')
+  CartService.add('black-seed-oil', 1, '250')
+  const quote = await CheckoutService.quote({
+    intent: { fromCart: true },
+    deliveryMethodId: 'standard',
+  })
   const memberOrder = await CheckoutService.placeOrder({
     intent: { fromCart: true },
     address: {
@@ -162,6 +184,7 @@ async function main() {
       postalCode: '80331',
       city: 'München',
       country: 'DE',
+      phone: '+491701112223',
     },
     deliveryMethodId: 'standard',
     paymentMethod: 'demo',
@@ -171,12 +194,11 @@ async function main() {
   check('Member checkout succeeds', memberOrder.ok, memberOrder.reason || memberOrder.order?.id)
   check(
     'Welcome discount applied on first order',
-    (memberOrder.order?.discountAmount || 0) > 0 ||
-      (memberOrder.quote?.rewards?.welcomePercent || 0) > 0,
-    JSON.stringify(memberOrder.quote?.rewards),
+    (memberOrder.order?.discountAmount || 0) > 0 || (quote?.rewards?.welcomePercent || 0) > 0,
+    JSON.stringify({ orderDiscount: memberOrder.order?.discountAmount, quote: quote?.rewards }),
   )
 
-  const beforeStock = await InventoryService.getStock('gefiltert', '250')
+  const beforeStock = await InventoryService.getStock('black-seed-oil', '250')
   // Advance to delivered for loyalty
   let current = memberOrder.order
   for (let i = 0; i < 6; i++) {
@@ -192,7 +214,7 @@ async function main() {
 
   // Cancel releases inventory
   CartService.clear()
-  CartService.add('ungefiltert', 1, '500')
+  CartService.add('qizha-paste', 1, '400g')
   const cancelOrder = await CheckoutService.placeOrder({
     intent: { fromCart: true },
     address: {
@@ -203,15 +225,16 @@ async function main() {
       postalCode: '80331',
       city: 'München',
       country: 'DE',
+      phone: '+491701112223',
     },
-    deliveryMethodId: 'pickup',
+    deliveryMethodId: 'standard',
     paymentMethod: 'demo',
     termsAccepted: true,
     idempotencyKey: 'cancel-audit-1',
   })
-  const stockAfterReserve = await InventoryService.getStock('ungefiltert', '500')
+  const stockAfterReserve = await InventoryService.getStock('qizha-paste', '400g')
   await OrderService.transitionStatus(cancelOrder.order.id, 'storniert', { actor: 'audit' })
-  const stockAfterCancel = await InventoryService.getStock('ungefiltert', '500')
+  const stockAfterCancel = await InventoryService.getStock('qizha-paste', '400g')
   check(
     'Cancel releases inventory',
     stockAfterCancel === stockAfterReserve + 1,

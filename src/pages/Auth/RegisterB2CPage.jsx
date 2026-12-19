@@ -1,12 +1,12 @@
-import { useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import iconGoogle from '@ak-login/icon-google.png'
 import AuthLayout, { MotifDivider } from './AuthLayout'
 import PasswordField from './components/PasswordField'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { mockAuth, setAccountType } from '../../auth/mockAuth'
 import { isValidEmail } from '../../auth/validation'
-import { AuthService } from '../../services'
+import { AuthService, ReferralService } from '../../services'
 
 function splitFullName(value) {
   const parts = String(value || '')
@@ -22,7 +22,9 @@ function RegisterB2CPage() {
   const { t } = useLanguage()
   const navigate = useNavigate()
   const location = useLocation()
+  const [searchParams] = useSearchParams()
   const nextPath = typeof location.state?.next === 'string' ? location.state.next : null
+  const openReferShare = Boolean(location.state?.openReferShare) || String(nextPath || '').includes('share=1')
 
   const [form, setForm] = useState({
     fullName: '',
@@ -33,6 +35,13 @@ function RegisterB2CPage() {
   const [errors, setErrors] = useState({})
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    ReferralService.captureFromSearch(searchParams.toString() ? `?${searchParams.toString()}` : '')
+    const ref = searchParams.get('ref') || searchParams.get('referral')
+    if (ref) ReferralService.rememberPendingCode(ref)
+    if (openReferShare) ReferralService.markOpenShareAfterAuth()
+  }, [searchParams, openReferShare])
 
   function update(key) {
     return (event) =>
@@ -65,15 +74,33 @@ function RegisterB2CPage() {
           welcomeGameEligible: true,
         })
       }
-      await AuthService.signUpB2C({
+      const result = await AuthService.signUpB2C({
         firstName,
         lastName,
         email: form.email,
         password: form.password,
         phone: '',
       })
+      await ReferralService.applyPendingCode().catch(() => {})
+      if (result?.needsEmailConfirmation) {
+        navigate('/anmelden', {
+          replace: true,
+          state: {
+            notice: t.emailConfirmSent,
+            accountHint: 'b2c',
+            next: openReferShare ? ReferralService.inviteLoginNext() : nextPath || '/unsere-geschichte',
+            openReferShare,
+          },
+        })
+        return
+      }
       const pending = AuthService.peekPendingIntent()
       const checkoutIntent = location.state?.intent?.checkout || pending?.checkout
+      if (openReferShare) {
+        AuthService.consumePendingIntent()
+        navigate(ReferralService.inviteLoginNext(), { replace: true })
+        return
+      }
       if (checkoutIntent || nextPath === '/bestellung') {
         AuthService.consumePendingIntent()
         navigate('/bestellung', {

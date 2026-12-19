@@ -39,14 +39,16 @@ export const AddressService = {
         .select('*')
         .eq('user_id', userId)
         .order('created_at', { ascending: false })
-      if (!error && data) {
-        const mapped = data.map(mapAddressRow)
-        updateDb((db) => {
-          db.addresses = { ...db.addresses, [key || `uid:${userId}`]: mapped }
-          return db
-        })
-        return mapped
+      if (error) {
+        console.warn('[AddressService] list failed', error.message)
+        return []
       }
+      const mapped = (data || []).map(mapAddressRow)
+      updateDb((db) => {
+        db.addresses = { ...db.addresses, [key || `uid:${userId}`]: mapped }
+        return db
+      })
+      return mapped
     }
 
     const list = getDb().addresses?.[key]
@@ -69,7 +71,7 @@ export const AddressService = {
       isDefault: Boolean(address.isDefault),
       updatedAt: Date.now(),
     }
-    if (!entry.firstName || !entry.lastName || !entry.street || !entry.houseNumber || !entry.city) {
+    if (!entry.firstName || !entry.lastName || !entry.street || !entry.houseNumber || !entry.city || !entry.phone) {
       return { ok: false, reason: 'incomplete' }
     }
     if (!isValidGermanPostalCode(entry.postalCode)) {

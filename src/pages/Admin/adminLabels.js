@@ -2,11 +2,11 @@ import { COMMERCIAL_STATUS, ORDER_STATUS } from '../../services'
 
 /** Arabic display labels for admin UI only — does not change storefront config. */
 export const ADMIN_ORDER_STATUS_AR = {
-  [ORDER_STATUS.RECEIVED]: 'تم الاستلام',
+  [ORDER_STATUS.RECEIVED]: 'طلب جديد',
   [ORDER_STATUS.CONFIRMED]: 'مؤكَّد',
-  [ORDER_STATUS.PREPARING]: 'قيد التحضير',
-  [ORDER_STATUS.SHIPPED]: 'تم الشحن',
-  [ORDER_STATUS.OUT_FOR_DELIVERY]: 'في التوصيل',
+  [ORDER_STATUS.PREPARING]: 'قيد التجهيز',
+  [ORDER_STATUS.SHIPPED]: 'جاهز للاستلام',
+  [ORDER_STATUS.OUT_FOR_DELIVERY]: 'قيد التوصيل',
   [ORDER_STATUS.DELIVERED]: 'تم التسليم',
   [ORDER_STATUS.CANCELLED]: 'ملغى',
   [ORDER_STATUS.RETURNED]: 'مرتجع',

@@ -65,7 +65,7 @@ function AdminOverviewPage() {
         id: `stock-${item.productId}-${item.sizeId}`,
         label: `${item.productId} · ${item.sizeId} ml`,
         meta: `${item.stock} ${t.adminUnitsShort || 'Stk.'}`,
-        to: '/admin/bestand',
+        to: `/admin/germany-replenishment?product=${encodeURIComponent(item.productId)}&size=${encodeURIComponent(item.sizeId)}&qty=10&open=1`,
         tone: 'warn',
       })),
       ...(data.pendingB2B
@@ -175,7 +175,18 @@ function AdminOverviewPage() {
 
   return (
     <div className="ak-admin-dash">
-      <div className="ak-admin__page-actions" style={{ marginBottom: 14, justifyContent: 'flex-end' }}>
+      <div className="ak-admin__page-actions" style={{ marginBottom: 14, justifyContent: 'space-between', width: '100%' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <Link to="/admin/germany-replenishment" className="ak-admin-btn ak-admin-btn--primary">
+            {t.adminDashRequestReplenish || t.adminReplenishCreate}
+          </Link>
+          <Link to="/admin/produkte?new=1" className="ak-admin-btn ak-admin-btn--ghost">
+            {t.adminDashAddProduct || t.adminAddProduct}
+          </Link>
+          <Link to="/admin/bestand" className="ak-admin-btn ak-admin-btn--ghost">
+            {t.adminDashOpenInventory || t.adminNavInventory}
+          </Link>
+        </div>
         <select value={range} onChange={(e) => setRange(e.target.value)} aria-label={t.adminRange30}>
           <option value="7">{t.adminRange7}</option>
           <option value="30">{t.adminRange30}</option>
@@ -385,7 +396,7 @@ function AdminOverviewPage() {
           <section className="ak-admin-surface">
             <div className="ak-admin-surface__head">
               <h2>{t.adminAttentionTitle}</h2>
-              <Link to="/admin/bestand">{t.adminNavInventory}</Link>
+              <Link to="/admin/germany-replenishment">{t.adminDashRequestReplenish || t.adminNavReplenish}</Link>
             </div>
             <div className="ak-admin-surface__body">
               {attention.length ? (
@@ -531,8 +542,8 @@ function AdminOverviewPage() {
             <>
               <strong style={{ fontSize: 28 }}>{data.lowStock.length}</strong>
               <span>{tf('adminHintInventoryUnits', { n: data.inventoryUnits })}</span>
-              <Link to="/admin/bestand" onClick={() => setMetricModal(null)}>
-                {t.adminNavInventory}
+              <Link to="/admin/germany-replenishment" onClick={() => setMetricModal(null)}>
+                {t.adminDashRequestReplenish || t.adminNavReplenish}
               </Link>
             </>
           ) : null}

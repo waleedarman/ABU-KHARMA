@@ -4,7 +4,7 @@ Project: **abu-kharma** (`datesnkbnapyjpzyvmtc`) — region `eu-central-1`.
 
 ## Frontend env
 
-Copy `.env.example` → `.env` (already wired for this project in local `.env`, gitignored):
+Copy `.env.example` to `.env` and supply the project URL and publishable key locally:
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY` (or legacy `VITE_SUPABASE_ANON_KEY`)
@@ -29,15 +29,11 @@ Never put the **service_role** key in the Vite client.
 
 RLS is enabled on all of the above. Admin checks use `app_metadata.role` (and `profiles.account_type = 'admin'` as fallback).
 
-## Bootstrap test accounts (seeded)
+## Test accounts
 
-| Role | Email | Password |
-|------|-------|----------|
-| Admin | `admin@abukharma.de` | `Admin123!` |
-| B2C | `buyer@abukharma.de` | `Buyer123!` |
-| B2B | `business@abukharma.de` | `Business123!` |
-
-Admin gate uses `app_metadata.role = superadmin` (and `profiles.account_type = admin`).
+Create test users in the Supabase dashboard and assign roles through trusted server-side
+administration. Do not commit account passwords or privileged credentials.
+The admin gate uses `app_metadata.role` (and `profiles.account_type = admin` as fallback).
 
 ## Auth notes
 

@@ -80,9 +80,10 @@ function AdminB2COrdersPage() {
 
   const ready = useAdminPageLoad(
     async () => {
-      await prefetchAdminCore()
+      // Soft refresh: keep current rows visible; never skeleton-flash on live events.
       const warm = adminCacheGet(B2C_CACHE_KEY)
-      if (warm) setAllOrders(warm)
+      if (warm?.length) setAllOrders(warm)
+      else await prefetchAdminCore()
       const list = await AdminService.listB2COrders({ query: '', status: '' })
       adminCacheSet(B2C_CACHE_KEY, list)
       setAllOrders(list)
@@ -92,7 +93,7 @@ function AdminB2COrdersPage() {
       }
     },
     [],
-    { initialReady: Array.isArray(cached) && cached.length > 0 },
+    { initialReady: Array.isArray(cached) && cached.length > 0, live: true },
   )
 
   const statuses = useMemo(() => Object.values(ORDER_STATUS), [])
@@ -162,6 +163,14 @@ function AdminB2COrdersPage() {
   async function advance(orderId) {
     const result = await AdminService.advanceB2COrder(orderId)
     if (!result.ok) showNotice(resultMessage(t, result))
+    if (result.ok && selected?.id === orderId) setSelected(result.order)
+    load()
+  }
+
+  async function assignLogistics(orderId) {
+    const result = await AdminService.assignB2CLogistics(orderId)
+    if (!result.ok) showNotice(resultMessage(t, result))
+    else showNotice({ title: t.adminAssignLogistics, text: t.adminAssignLogisticsOk })
     if (result.ok && selected?.id === orderId) setSelected(result.order)
     load()
   }
@@ -334,6 +343,10 @@ function AdminB2COrdersPage() {
         getActions={(order) => [
           { label: t.adminOpen, onClick: () => openOrder(order) },
           { label: t.adminAdvance, onClick: () => advance(order.id) },
+          {
+            label: t.adminAssignLogistics,
+            onClick: () => assignLogistics(order.id),
+          },
           { label: t.adminDelivered, onClick: () => setStatusOf(order.id, ORDER_STATUS.DELIVERED) },
           { label: t.adminCancelOrder, danger: true, onClick: () => setStatusOf(order.id, ORDER_STATUS.CANCELLED) },
         ]}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { AuthService, CommercialOrderService } from '../../services'
-import { businessKeyFromSession, getDb } from '../../services/mockDb'
+import { businessKeyFromSession } from '../../services/mockDb'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { money, statusLabel } from './b2bFormat'
 import AgreementPreview from './AgreementPreview'
@@ -86,8 +86,11 @@ export function BusinessInvoicesPage() {
   const [invoices, setInvoices] = useState([])
   useEffect(() => {
     const key = businessKeyFromSession()
-    setInvoices(getDb().businessInvoices?.[key] || [])
-    return CommercialOrderService.subscribe(() => setInvoices(getDb().businessInvoices?.[key] || []))
+    async function load() {
+      setInvoices(await CommercialOrderService.listInvoicesForBusiness(key))
+    }
+    load()
+    return CommercialOrderService.subscribe(() => load())
   }, [])
   return (
     <Gate next="/unternehmen/rechnungen">

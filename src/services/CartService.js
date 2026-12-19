@@ -3,7 +3,6 @@ import * as cart from '../shop/cart'
 import { PLATFORM } from './platformConfig'
 import { InventoryService } from './InventoryService'
 import { ProductService } from './ProductService'
-import { GameService } from './GameService'
 import { LoyaltyService } from './LoyaltyService'
 import { RewardService } from './RewardService'
 
@@ -54,11 +53,11 @@ export const CartService = {
   async getSummary({ includeShippingEstimate = false, deliveryOptionId = null, redeemFreeBottle = false } = {}) {
     const lines = await this.getLines()
     const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0)
-    const welcomePercent = await GameService.getApplicableDiscountPercent()
+    // Welcome-game discount is opt-in at checkout — never auto-apply in the cart.
     const loyaltyDiscount = await LoyaltyService.getApplicableDiscountReward()
     const rewards = await RewardService.resolveCheckoutRewards({
       subtotal,
-      welcomePercent,
+      welcomePercent: 0,
       loyaltyDiscountPercent: loyaltyDiscount?.percent || 0,
       redeemFreeBottle,
     })

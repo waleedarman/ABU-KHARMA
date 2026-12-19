@@ -1,4 +1,4 @@
-export { PLATFORM, ORDER_STATUS, ORDER_STATUS_LABELS, FULFILLMENT_FLOW } from './platformConfig'
+export { PLATFORM, ORDER_STATUS, ORDER_STATUS_LABELS, FULFILLMENT_FLOW, INVENTORY_LOCATION } from './platformConfig'
 export { AuthService } from './AuthService'
 export { ProductService } from './ProductService'
 export { CartService, formatEuro } from './CartService'
@@ -15,6 +15,15 @@ export { CommercialLeadService, LEAD_STATUS, LEAD_STATUS_LABELS } from './Commer
 export { AIBusinessService } from './AIBusinessService'
 export { AdminAuth } from './AdminAuth'
 export { LogisticsAuth } from './LogisticsAuth'
+export { LogisticsService, LOGISTICS_LANE, logisticsStatusLabel, b2cLane, b2bLane } from './LogisticsService'
+export {
+  StockTransferService,
+  TRANSFER_STATUS,
+  transferStatusLabel,
+} from './StockTransferService'
+export { MarketIntelligenceService } from './MarketIntelligenceService'
+export { ReferralService } from './ReferralService'
+export { AbandonedCartService } from './AbandonedCartService'
 export { AdminService, getAdminSettings, getCatalogProduct } from './AdminService'
 export { ensureAdminDemoSeed, ADMIN_DEMO_SEED_VERSION } from './adminDemoSeed'
 export {

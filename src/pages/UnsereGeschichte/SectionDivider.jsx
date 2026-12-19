@@ -1,4 +1,4 @@
-import divider from '../../assets/home-section-divider.png'
+import divider from '../../assets/shared/home-section-divider.png'
 
 function SectionDivider() {
   return (

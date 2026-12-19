@@ -20,7 +20,7 @@ import {
 import { AuthService, CommercialOrderService } from '../../services'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { formatDay, statusLabel } from './b2bFormat'
-import leafDecoration from '../../assets/account/left-leaf-decoration.png'
+import leafDecoration from '../../assets/shared/account/left-leaf-decoration.png'
 import './B2BTheme.css'
 import './CommercialOrders.css'
 

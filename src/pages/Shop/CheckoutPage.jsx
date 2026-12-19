@@ -1,7 +1,7 @@
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, LogIn, ShoppingBag, UserRoundPlus, X } from 'lucide-react'
-import { AddressService, AuthService, CheckoutService } from '../../services'
+import { AddressService, AuthService, CheckoutService, GameService, ReferralService } from '../../services'
 import { useLanguage } from '../../i18n/LanguageContext'
 import CartPage from './CartPage'
 import './ShopTheme.css'
@@ -39,6 +39,7 @@ function emptyAddress(user) {
 function mapFieldError(code, t) {
   if (code === 'postal') return t.validationPostal
   if (code === 'country') return t.validationCountryDe
+  if (code === 'phone') return t.invalidPhone || t.validationRequired
   if (code === 'required') return t.validationRequired
   return code
 }
@@ -64,7 +65,7 @@ function toServiceAddress(address) {
 }
 
 function CheckoutPage() {
-  const { t, isRtl, formatEuro } = useLanguage()
+  const { t, tf, isRtl, formatEuro } = useLanguage()
   const location = useLocation()
   const navigate = useNavigate()
   const gateDialogRef = useRef(null)
@@ -96,13 +97,60 @@ function CheckoutPage() {
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [gameDiscountPercent, setGameDiscountPercent] = useState(0)
+  const [applyGameDiscount, setApplyGameDiscount] = useState(false)
+  const [couponCode, setCouponCode] = useState(() => {
+    try {
+      return sessionStorage.getItem('abu-kharma-checkout-coupon') || ''
+    } catch {
+      return ''
+    }
+  })
   const idempotencyRef = useRef(`checkout-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
 
   const loggedIn = AuthService.isB2CLoggedIn()
   const isGuestCheckout = mode === 'guest'
+  const pendingInvite = ReferralService.peekPendingInvite()
+  const pendingReferralCode = pendingInvite?.code || ''
+  const guestBlocksReferral = isGuestCheckout && Boolean(pendingReferralCode)
+  const [referralActive, setReferralActive] = useState(null)
+  const [referrerFirstName, setReferrerFirstName] = useState(pendingInvite?.firstName || '')
+
+  const referralActiveMessage = ReferralService.formatInviteActiveMessage(
+    t.checkoutReferralActive,
+    t.checkoutReferralActiveNamed,
+    referrerFirstName,
+  )
+  const referralPendingMessage = ReferralService.formatInviteActiveMessage(
+    t.checkoutReferralLoginHint,
+    t.checkoutReferralPendingNamed,
+    referrerFirstName || pendingInvite?.firstName || '',
+  )
 
   useEffect(() => {
-    if (loggedIn) setMode('checkout')
+    const invite = ReferralService.peekPendingInvite()
+    if (invite?.firstName) setReferrerFirstName(invite.firstName)
+  }, [pendingReferralCode])
+
+  useEffect(() => {
+    if (loggedIn) {
+      setMode('checkout')
+      const knownName = ReferralService.peekPendingInvite()?.firstName || ''
+      ReferralService.applyPendingCode()
+        .then(() => ReferralService.getMyAttribution())
+        .then(async (attr) => {
+          setReferralActive(attr)
+          if (attr?.code && !knownName) {
+            const lookup = await ReferralService.lookupInvite(attr.code)
+            if (lookup?.ok && lookup.firstName) setReferrerFirstName(lookup.firstName)
+          } else if (knownName) {
+            setReferrerFirstName(knownName)
+          }
+        })
+        .catch(() => setReferralActive(null))
+    } else {
+      setReferralActive(null)
+    }
   }, [loggedIn])
 
   useEffect(() => {
@@ -156,19 +204,39 @@ function CheckoutPage() {
   }, [loggedIn])
 
   useEffect(() => {
+    if (mode === 'gate' || !loggedIn || intent?.loyaltyReward) {
+      setGameDiscountPercent(0)
+      setApplyGameDiscount(false)
+      return undefined
+    }
+    let alive = true
+    GameService.getApplicableDiscountPercent().then((percent) => {
+      if (!alive) return
+      const next = Math.max(0, Number(percent) || 0)
+      setGameDiscountPercent(next)
+      if (next <= 0) setApplyGameDiscount(false)
+    })
+    return () => {
+      alive = false
+    }
+  }, [loggedIn, intent, mode])
+
+  useEffect(() => {
     if (mode === 'gate') return undefined
     let alive = true
     CheckoutService.quote({
       intent,
       deliveryMethodId,
       redeemFreeBottle: Boolean(intent?.loyaltyReward),
+      applyGameDiscount,
+      couponCode,
     }).then((next) => {
       if (alive) setQuote(next)
     })
     return () => {
       alive = false
     }
-  }, [intent, deliveryMethodId, mode])
+  }, [intent, deliveryMethodId, mode, applyGameDiscount, couponCode])
 
   if (AuthService.isB2BLoggedIn() && !AuthService.isB2CLoggedIn()) {
     return <Navigate to="/unternehmen" replace />
@@ -253,11 +321,18 @@ function CheckoutPage() {
                 <span className="ak-checkout-modal__icon"><ShoppingBag aria-hidden="true" size={19} /></span>
                 <span className="ak-checkout-modal__copy">
                   <strong>{t.checkoutGateGuest || 'Als Gast fortfahren'}</strong>
-                  <small>{t.checkoutGateGuestDescription}</small>
+                  <small>
+                    {pendingReferralCode
+                      ? t.checkoutGateGuestReferralHint || t.checkoutGateGuestDescription
+                      : t.checkoutGateGuestDescription}
+                  </small>
                 </span>
                 <ArrowRight className="ak-checkout-modal__arrow" aria-hidden="true" size={17} />
               </button>
             </div>
+            {pendingReferralCode ? (
+              <p className="ak-checkout-modal__referral-note">{referralPendingMessage}</p>
+            ) : null}
           </section>
         </dialog>
       </>
@@ -298,8 +373,13 @@ function CheckoutPage() {
         setFormError(t.shopCheckoutErrAddress)
         return
       }
-      setAddress((prev) => ({ ...prev, ...serviceAddress, fullName: prev.fullName, street: prev.street }))
-      if (loggedIn) AddressService.save({ ...serviceAddress, isDefault: true }).catch(() => {})
+      setAddress((prev) => ({
+        ...prev,
+        ...serviceAddress,
+        fullName: prev.fullName,
+        street: prev.street,
+        country: 'DE',
+      }))
       setStage('payment')
       return
     }
@@ -318,6 +398,10 @@ function CheckoutPage() {
 
   async function confirmOrder() {
     if (submitting) return
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setFormError(t.pwaCheckoutOffline || t.shopCheckoutErrGeneric)
+      return
+    }
     setSubmitting(true)
     setFormError('')
     const serviceAddress = toServiceAddress(address)
@@ -327,6 +411,8 @@ function CheckoutPage() {
       deliveryMethodId,
       paymentMethod: 'demo',
       redeemFreeBottle: Boolean(intent?.loyaltyReward),
+      applyGameDiscount,
+      couponCode,
       idempotencyKey: idempotencyRef.current,
       guestEmail: isGuestCheckout ? guestEmail : null,
       termsAccepted,
@@ -349,9 +435,15 @@ function CheckoutPage() {
       return
     }
     AuthService.consumePendingIntent()
+    const offerSaveAddress =
+      loggedIn && !isGuestCheckout && Array.isArray(savedAddresses) && savedAddresses.length === 0
     navigate(`/bestellung/bestaetigung/${result.order.id}`, {
       replace: true,
-      state: { order: result.order },
+      state: {
+        order: result.order,
+        offerSaveAddress,
+        pendingAddress: offerSaveAddress ? serviceAddress : null,
+      },
     })
   }
 
@@ -365,6 +457,23 @@ function CheckoutPage() {
       >
         ← {t.back}
       </Link>
+
+      {loggedIn && referralActive?.status === 'active' ? (
+        <p className="ak-co__referral-active" role="status">
+          {referralActiveMessage}
+          {referralActive.code ? ` · ${referralActive.code}` : ''}
+        </p>
+      ) : null}
+      {loggedIn && !referralActive && pendingReferralCode ? (
+        <p className="ak-co__referral-warn" role="status">
+          {t.checkoutReferralApplying || referralPendingMessage}
+        </p>
+      ) : null}
+      {!loggedIn && pendingReferralCode ? (
+        <p className={`ak-co__referral-${isGuestCheckout ? 'warn' : 'active'}`} role="status">
+          {isGuestCheckout ? t.checkoutReferralGuestWarn : referralPendingMessage}
+        </p>
+      ) : null}
 
       <h1 className="ak-checkout__title">{t.checkoutTitle}</h1>
       <p className="ak-checkout__lead">
@@ -471,9 +580,27 @@ function CheckoutPage() {
                   <input value={address.city} onChange={updateAddress('city')} autoComplete="address-level2" />
                   {errors.city ? <em>{errors.city}</em> : null}
                 </label>
-                <label className="ak-co__span-2">
-                  <span>{t.shopFieldPhoneOptional}</span>
-                  <input value={address.phone} onChange={updateAddress('phone')} autoComplete="tel" />
+                <label>
+                  <span>{t.shopFieldCountry}</span>
+                  <input
+                    value={t.shopFieldCountryDe}
+                    readOnly
+                    disabled
+                    aria-readonly="true"
+                    autoComplete="country-name"
+                  />
+                </label>
+                <label>
+                  <span>{t.shopFieldPhone || t.phone} *</span>
+                  <input
+                    value={address.phone}
+                    onChange={updateAddress('phone')}
+                    autoComplete="tel"
+                    inputMode="tel"
+                    required
+                    placeholder={t.phonePlaceholder || '+49 …'}
+                  />
+                  {errors.phone ? <em>{errors.phone}</em> : null}
                 </label>
               </div>
             </>
@@ -510,6 +637,11 @@ function CheckoutPage() {
           {stage === 'review' ? (
             <>
               <h2>{t.shopCheckoutReviewTitle}</h2>
+              {guestBlocksReferral ? (
+                <p className="ak-co__referral-warn" role="status">
+                  {t.checkoutReferralGuestWarn}
+                </p>
+              ) : null}
               <dl className="ak-co__review">
                 <div>
                   <dt>{t.shopCheckoutReviewAddress}</dt>
@@ -525,6 +657,8 @@ function CheckoutPage() {
                     ) : null}
                     <br />
                     {address.postalCode} {address.city}
+                    <br />
+                    {t.shopFieldCountryDe}
                     {isGuestCheckout ? (
                       <>
                         <br />
@@ -590,6 +724,39 @@ function CheckoutPage() {
               </div>
             </div>
           ))}
+          {gameDiscountPercent > 0 && !intent?.loyaltyReward && (
+            <label className="ak-co__game-discount">
+              <input
+                type="checkbox"
+                checked={applyGameDiscount}
+                onChange={(event) => setApplyGameDiscount(event.target.checked)}
+              />
+              <span>
+                <strong>{tf('shopCheckoutGameDiscount', { percent: gameDiscountPercent })}</strong>
+                <small>{t.shopCheckoutGameDiscountHint}</small>
+              </span>
+            </label>
+          )}
+          <label className="ak-co__game-discount">
+            <span>
+              <strong>{t.shopCartCoupon || 'Coupon'}</strong>
+              <input
+                dir="ltr"
+                value={couponCode}
+                onChange={(e) => {
+                  const v = e.target.value
+                  setCouponCode(v)
+                  try {
+                    sessionStorage.setItem('abu-kharma-checkout-coupon', v)
+                  } catch {
+                    // ignore
+                  }
+                }}
+                placeholder="REF10-…"
+              />
+              {quote?.rewards?.couponError ? <small>{t.shopCartCouponUnavailable}</small> : null}
+            </span>
+          </label>
           <dl>
             <div>
               <dt>{t.shopSubtotal}</dt>

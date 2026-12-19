@@ -12,25 +12,29 @@ export const ORDER_STATUS = {
 }
 
 export const ORDER_STATUS_LABELS = {
-  [ORDER_STATUS.RECEIVED]: 'Bestellung eingegangen',
+  [ORDER_STATUS.RECEIVED]: 'Neue Bestellung',
   [ORDER_STATUS.CONFIRMED]: 'Bestellung bestätigt',
-  [ORDER_STATUS.PREPARING]: 'Wird vorbereitet',
-  [ORDER_STATUS.SHIPPED]: 'Versendet',
+  [ORDER_STATUS.PREPARING]: 'In Vorbereitung',
+  [ORDER_STATUS.SHIPPED]: 'Abholbereit',
   [ORDER_STATUS.OUT_FOR_DELIVERY]: 'In Zustellung',
   [ORDER_STATUS.DELIVERED]: 'Zugestellt',
   [ORDER_STATUS.CANCELLED]: 'Storniert',
   [ORDER_STATUS.RETURNED]: 'Retourniert',
 }
 
-/** Happy-path progression for logistics demo. */
+/** B2C DE local delivery happy path (new → preparing → out → delivered). */
 export const FULFILLMENT_FLOW = [
   ORDER_STATUS.RECEIVED,
-  ORDER_STATUS.CONFIRMED,
   ORDER_STATUS.PREPARING,
-  ORDER_STATUS.SHIPPED,
   ORDER_STATUS.OUT_FOR_DELIVERY,
   ORDER_STATUS.DELIVERED,
 ]
+
+/** Inventory warehouse locations */
+export const INVENTORY_LOCATION = {
+  DE: 'de',
+  PS: 'ps',
+}
 
 export const PLATFORM = {
   country: 'DE',

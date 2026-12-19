@@ -1,0 +1,109 @@
+/**
+ * Arabic: keep designed image/media columns on the same physical side as EN/DE.
+ * Text stays RTL; grids/flex media rows do not mirror.
+ */
+
+/* Navbar brand/logo stays on the left like English */
+html[dir='rtl'] .ak-navbar__inner {
+  direction: ltr;
+}
+
+html[dir='rtl'] .ak-navbar__nav,
+html[dir='rtl'] .ak-navbar__actions,
+html[dir='rtl'] .ak-navbar__menu,
+html[dir='rtl'] .ak-navbar__lang-menu {
+  direction: rtl;
+}
+
+/* Story / home media splits */
+html[dir='rtl'] .ak-heritage__inner,
+html[dir='rtl'] .ak-qizha,
+html[dir='rtl'] .ak-faq__shell,
+html[dir='rtl'] .ak-biz,
+html[dir='rtl'] .ak-welcome-modal__body,
+html[dir='rtl'] .ak-wg-invite .ak-welcome-modal__body {
+  direction: ltr;
+}
+
+html[dir='rtl'] .ak-heritage__content,
+html[dir='rtl'] .ak-qizha__copy,
+html[dir='rtl'] .ak-faq__content,
+html[dir='rtl'] .ak-biz__copy,
+html[dir='rtl'] .ak-welcome-modal__content {
+  direction: rtl;
+  unicode-bidi: isolate;
+}
+
+/* Undo RTL-only media mirrors that assumed flipped columns */
+html[dir='rtl'] .ak-faq__media {
+  -webkit-mask-image: linear-gradient(90deg, #000 0% 55%, #0000 100%);
+  mask-image: linear-gradient(90deg, #000 0% 55%, #0000 100%);
+}
+
+html[dir='rtl'] .ak-faq__media img {
+  object-position: center left;
+}
+
+html[dir='rtl'] .ak-faq__content {
+  padding: 0 clamp(28px, 5vw, 72px) 0 clamp(8px, 2vw, 24px);
+}
+
+html[dir='rtl'] .ak-qizha__photo:after {
+  background: linear-gradient(90deg, #0000 52%, #791326 96%);
+}
+
+html[dir='rtl'] .ak-qizha__copy {
+  padding: 32px 40px 32px 24px;
+}
+
+html[dir='rtl'] .ak-biz .ak-biz__visual {
+  clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%);
+}
+
+/* Business hero: keep background framing like EN/DE (no mirrored shade) */
+html[dir='rtl'] .ak-hero.ak-hero--business .ak-hero__bg {
+  background-position: center center;
+}
+
+html[dir='rtl'] .ak-hero.ak-hero--business .ak-hero__shade {
+  background:
+    linear-gradient(90deg, rgba(10, 7, 5, 0.72) 0%, rgba(10, 7, 5, 0.46) 34%, rgba(10, 7, 5, 0.12) 58%, rgba(10, 7, 5, 0.04) 100%),
+    radial-gradient(ellipse 42% 48% at 78% 18%, rgba(196, 142, 72, 0.16), transparent 70%);
+}
+
+html[dir='rtl'] .ak-hero.ak-hero--business .ak-hero__content {
+  margin-inline-start: clamp(28px, 7vw, 104px);
+  margin-inline-end: auto;
+}
+
+/* Shop / cart / confirmation / PDP — product images stay left */
+html[dir='rtl'] .ak-pdp__grid,
+html[dir='rtl'] .ak-pdpb__layout,
+html[dir='rtl'] .ak-bag__layout,
+html[dir='rtl'] .ak-oc__layout,
+html[dir='rtl'] .ak-checkout__layout,
+html[dir='rtl'] .ak-auth-page__content {
+  direction: ltr;
+}
+
+html[dir='rtl'] .ak-pdp__info,
+html[dir='rtl'] .ak-pdpb__info,
+html[dir='rtl'] .ak-bag__side,
+html[dir='rtl'] .ak-oc__summary,
+html[dir='rtl'] .ak-oc__panel,
+html[dir='rtl'] .ak-co__panel,
+html[dir='rtl'] .ak-auth-card,
+html[dir='rtl'] .ak-auth-brand {
+  direction: rtl;
+  unicode-bidi: isolate;
+}
+
+/* Account chooser copy can stay RTL without flipping any side art */
+html[dir='rtl'] .ak-account-page__inner {
+  direction: ltr;
+}
+
+html[dir='rtl'] .ak-account-page__copy {
+  direction: rtl;
+  unicode-bidi: isolate;
+}

@@ -6,6 +6,16 @@ function safeContext() {
   return new AC()
 }
 
+/** Simple festive loop (approx. Jingle Bells motif) for Christmas mode. */
+const CHRISTMAS_MELODY = [
+  [659, 0.22], [659, 0.22], [659, 0.4],
+  [659, 0.22], [659, 0.22], [659, 0.4],
+  [659, 0.22], [784, 0.22], [523, 0.22], [587, 0.22], [659, 0.55],
+  [698, 0.22], [698, 0.22], [698, 0.22], [698, 0.22],
+  [698, 0.22], [659, 0.22], [659, 0.18], [659, 0.18],
+  [659, 0.22], [587, 0.22], [587, 0.22], [659, 0.22], [587, 0.45], [784, 0.5],
+]
+
 export function createGameAudio() {
   const storageKey = 'abu-kharma-game-muted'
   let ctx = null
@@ -16,6 +26,9 @@ export function createGameAudio() {
       return false
     }
   })()
+  let musicTimer = null
+  let musicWanted = false
+  let musicNote = 0
 
   function persistMuted() {
     try {
@@ -51,15 +64,51 @@ export function createGameAudio() {
     osc.stop(now + duration + 0.02)
   }
 
+  function clearMusicTimer() {
+    if (musicTimer != null) {
+      window.clearTimeout(musicTimer)
+      musicTimer = null
+    }
+  }
+
+  function scheduleMusicNote() {
+    clearMusicTimer()
+    if (!musicWanted || muted) return
+    const audio = ensure()
+    if (!audio) return
+    const [freq, duration] = CHRISTMAS_MELODY[musicNote % CHRISTMAS_MELODY.length]
+    musicNote += 1
+    tone({ freq, duration: Math.max(0.08, duration * 0.85), type: 'triangle', gain: 0.035, slide: 12 })
+    musicTimer = window.setTimeout(scheduleMusicNote, Math.round(duration * 1000))
+  }
+
+  function startChristmasMusic() {
+    musicWanted = true
+    if (muted) return
+    ensure()
+    if (musicTimer != null) return
+    musicNote = 0
+    scheduleMusicNote()
+  }
+
+  function stopChristmasMusic() {
+    musicWanted = false
+    clearMusicTimer()
+  }
+
   return {
     isMuted: () => muted,
     setMuted(value) {
       muted = Boolean(value)
       persistMuted()
+      if (muted) clearMusicTimer()
+      else if (musicWanted) scheduleMusicNote()
     },
     toggleMute() {
       muted = !muted
       persistMuted()
+      if (muted) clearMusicTimer()
+      else if (musicWanted) scheduleMusicNote()
       return muted
     },
     unlock() {
@@ -105,7 +154,18 @@ export function createGameAudio() {
     playClick() {
       tone({ freq: 500, duration: 0.06, type: 'triangle', gain: 0.04 })
     },
+    /** Short festive cue when Christmas mode turns on. */
+    playChristmasMode() {
+      tone({ freq: 523, duration: 0.14, type: 'triangle', gain: 0.07, slide: 40 })
+      setTimeout(() => tone({ freq: 659, duration: 0.14, type: 'sine', gain: 0.06, slide: 30 }), 110)
+      setTimeout(() => tone({ freq: 784, duration: 0.18, type: 'triangle', gain: 0.07, slide: 50 }), 220)
+      setTimeout(() => tone({ freq: 1046, duration: 0.28, type: 'sine', gain: 0.055, slide: 80 }), 360)
+      startChristmasMusic()
+    },
+    startChristmasMusic,
+    stopChristmasMusic,
     dispose() {
+      stopChristmasMusic()
       if (ctx) {
         ctx.close().catch(() => {})
         ctx = null

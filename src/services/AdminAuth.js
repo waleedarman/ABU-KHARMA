@@ -148,7 +148,6 @@ ensure()
 export const AdminAuth = {
   DEMO: {
     email: 'admin@abukharma.de',
-    password: 'Admin123!',
     name: 'Abu Kharma Admin',
     role: 'superadmin',
   },
@@ -207,6 +206,32 @@ export const AdminAuth = {
 
   async refresh() {
     await ensure()
+    emit()
+    return cached.admin
+  },
+
+  /** Node journey scripts only — never call from UI. Requires AK_TEST_MODE=1. */
+  __setTestAdminForScripts({
+    email = 'admin@abukharma.test',
+    role = 'superadmin',
+    userId = '00000000-0000-4000-8000-0000000000ad',
+  } = {}) {
+    if (typeof process === 'undefined' || process.env?.AK_TEST_MODE !== '1') {
+      throw new Error('__setTestAdminForScripts requires AK_TEST_MODE=1')
+    }
+    const session = {
+      user: {
+        id: userId,
+        email,
+        app_metadata: { role },
+        last_sign_in_at: new Date().toISOString(),
+      },
+    }
+    cached = {
+      session,
+      profile: { id: userId, email, account_type: 'admin' },
+      admin: buildAdmin(session, { id: userId, email, account_type: 'admin' }, role),
+    }
     emit()
     return cached.admin
   },

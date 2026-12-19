@@ -1,75 +1,107 @@
-import { useEffect } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
+import { Suspense, lazy, useEffect } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import { AnimatedOutlet, PageTransition } from './components/PageTransition'
+import RouteFallback from './components/RouteFallback'
 import { ProductService } from './services'
 import UnsereGeschichte from './pages/UnsereGeschichte/UnsereGeschichte'
-import KontoAuswaehlen from './pages/KontoAuswaehlen/KontoAuswaehlen'
-import LoginPage from './pages/Auth/LoginPage'
-import RegisterB2CPage from './pages/Auth/RegisterB2CPage'
-import RegisterB2BPage from './pages/Auth/RegisterB2BPage'
-import ForgotPasswordPage from './pages/Auth/ForgotPasswordPage'
-import ResetPasswordPage from './pages/Auth/ResetPasswordPage'
-import WelcomeGameApp from './pages/WelcomeGame/WelcomeGameApp'
 import ShopPage from './pages/Shop/ShopPage'
-import ProductDetailPage from './pages/Shop/ProductDetailPage'
-import CheckoutPage from './pages/Shop/CheckoutPage'
-import CartPage from './pages/Shop/CartPage'
-import OrderConfirmationPage from './pages/Shop/OrderConfirmationPage'
-import OrderTrackingPage from './pages/Shop/OrderTrackingPage'
-import LogisticsDemoPage from './pages/Demo/LogisticsDemoPage'
-import AccountPage from './pages/Account/AccountPage'
-import DemoB2BLogin from './pages/Demo/DemoB2BLogin'
-import DemoAdminLogin from './pages/Demo/DemoAdminLogin'
-import AiChatPage from './pages/AiChat/AiChatPage'
-import LoyaltyPage from './pages/Loyalty/LoyaltyPage'
-import B2BLayout from './pages/B2B/B2BLayout'
-import BusinessHomePage from './pages/B2B/BusinessHomePage'
-import BusinessDocumentsPage from './pages/B2B/BusinessDocumentsPage'
-import BusinessAccountPage from './pages/B2B/BusinessAccountPage'
-import ProductInfoPage from './pages/B2B/ProductInfoPage'
-import B2BProductDetailPage from './pages/B2B/B2BProductDetailPage'
-import BusinessDashboardPage from './pages/B2B/BusinessDashboardPage'
-import CommercialRequestPage from './pages/B2B/CommercialRequestPage'
-import CommercialOffersPage from './pages/B2B/CommercialOffersPage'
-import CommercialOrdersPage from './pages/B2B/CommercialOrdersPage'
-import CommercialOrderDetailPage from './pages/B2B/CommercialOrderDetailPage'
-import {
-  BusinessAgreementsPage,
-  BusinessInvoicesPage,
-  BusinessShipmentsPage,
-} from './pages/B2B/BusinessRecordsPages'
-import AdminLayout from './pages/Admin/AdminLayout'
-import AdminLoginPage from './pages/Admin/AdminLoginPage'
-import AdminOverviewPage from './pages/Admin/AdminOverviewPage'
-import AdminB2COrdersPage from './pages/Admin/AdminB2COrdersPage'
-import AdminB2BOrdersPage from './pages/Admin/AdminB2BOrdersPage'
-import AdminProductsPage from './pages/Admin/AdminProductsPage'
-import AdminInventoryPage from './pages/Admin/AdminInventoryPage'
-import AdminCustomersPage from './pages/Admin/AdminCustomersPage'
-import AdminCompaniesPage from './pages/Admin/AdminCompaniesPage'
-import AdminContractsPage from './pages/Admin/AdminContractsPage'
-import AdminFinancePage from './pages/Admin/AdminFinancePage'
-import AdminLoyaltyPage from './pages/Admin/AdminLoyaltyPage'
-import AdminGamePage from './pages/Admin/AdminGamePage'
-import AdminAiPage from './pages/Admin/AdminAiPage'
-import AdminSettingsPage from './pages/Admin/AdminSettingsPage'
 import { isB2CLoggedIn } from './auth/mockAuth'
 import './components/Navbar.css'
 import './components/Footer.css'
+import './styles/rtl-media-lock.css'
 import { SeasonalThemeProvider } from './seasonal/SeasonalThemeContext.jsx'
 import SeasonalAnnouncementBar from './seasonal/SeasonalAnnouncementBar'
+import SignInPromoBar from './components/SignInPromoBar'
 import IndividualAiLauncher from './components/IndividualAiLauncher'
+import CartRecoveryBanner from './components/CartRecoveryBanner'
+import ReferralCapture from './components/ReferralCapture'
+import PwaInstallPrompt from './pwa/PwaInstallPrompt'
+import PwaUpdateToast from './pwa/PwaUpdateToast'
+import PwaConnectivity from './pwa/PwaConnectivity'
+
+const KontoAuswaehlen = lazy(() => import('./pages/KontoAuswaehlen/KontoAuswaehlen'))
+const LoginPage = lazy(() => import('./pages/Auth/LoginPage'))
+const RegisterB2CPage = lazy(() => import('./pages/Auth/RegisterB2CPage'))
+const RegisterB2BPage = lazy(() => import('./pages/Auth/RegisterB2BPage'))
+const ForgotPasswordPage = lazy(() => import('./pages/Auth/ForgotPasswordPage'))
+const ResetPasswordPage = lazy(() => import('./pages/Auth/ResetPasswordPage'))
+const WelcomeGameApp = lazy(() => import('./pages/WelcomeGame/WelcomeGameApp'))
+const ProductDetailPage = lazy(() => import('./pages/Shop/ProductDetailPage'))
+const CheckoutPage = lazy(() => import('./pages/Shop/CheckoutPage'))
+const CartPage = lazy(() => import('./pages/Shop/CartPage'))
+const OrderConfirmationPage = lazy(() => import('./pages/Shop/OrderConfirmationPage'))
+const OrderTrackingPage = lazy(() => import('./pages/Shop/OrderTrackingPage'))
+const AccountPage = lazy(() => import('./pages/Account/AccountPage'))
+const LoyaltyPage = lazy(() => import('./pages/Loyalty/LoyaltyPage'))
+const AiChatPage = lazy(() => import('./pages/AiChat/AiChatPage'))
+const DemoB2BLogin = lazy(() => import('./pages/Demo/DemoB2BLogin'))
+const DemoAdminLogin = lazy(() => import('./pages/Demo/DemoAdminLogin'))
+
+const LogisticsLayout = lazy(() => import('./pages/Logistics/LogisticsLayout'))
+const LogisticsLoginPage = lazy(() => import('./pages/Logistics/LogisticsLoginPage'))
+const LogisticsDashboardPage = lazy(() => import('./pages/Logistics/LogisticsDashboardPage'))
+const LogisticsShipmentsPage = lazy(() => import('./pages/Logistics/LogisticsShipmentsPage'))
+const LogisticsInventoryPage = lazy(() => import('./pages/Logistics/LogisticsInventoryPage'))
+const LogisticsReplenishmentPage = lazy(() => import('./pages/Logistics/LogisticsReplenishmentPage'))
+
+const B2BLayout = lazy(() => import('./pages/B2B/B2BLayout'))
+const BusinessHomePage = lazy(() => import('./pages/B2B/BusinessHomePage'))
+const BusinessDocumentsPage = lazy(() => import('./pages/B2B/BusinessDocumentsPage'))
+const BusinessAccountPage = lazy(() => import('./pages/B2B/BusinessAccountPage'))
+const ProductInfoPage = lazy(() => import('./pages/B2B/ProductInfoPage'))
+const B2BProductDetailPage = lazy(() => import('./pages/B2B/B2BProductDetailPage'))
+const BusinessDashboardPage = lazy(() => import('./pages/B2B/BusinessDashboardPage'))
+const CommercialRequestPage = lazy(() => import('./pages/B2B/CommercialRequestPage'))
+const CommercialOffersPage = lazy(() => import('./pages/B2B/CommercialOffersPage'))
+const CommercialOrdersPage = lazy(() => import('./pages/B2B/CommercialOrdersPage'))
+const CommercialOrderDetailPage = lazy(() => import('./pages/B2B/CommercialOrderDetailPage'))
+const BusinessAiAdvisorPage = lazy(() => import('./pages/B2B/BusinessAiAdvisorPage'))
+const BusinessAgreementsPage = lazy(() =>
+  import('./pages/B2B/BusinessRecordsPages').then((m) => ({ default: m.BusinessAgreementsPage })),
+)
+const BusinessInvoicesPage = lazy(() =>
+  import('./pages/B2B/BusinessRecordsPages').then((m) => ({ default: m.BusinessInvoicesPage })),
+)
+const BusinessShipmentsPage = lazy(() =>
+  import('./pages/B2B/BusinessRecordsPages').then((m) => ({ default: m.BusinessShipmentsPage })),
+)
+
+const AdminLayout = lazy(() => import('./pages/Admin/AdminLayout'))
+const AdminLoginPage = lazy(() => import('./pages/Admin/AdminLoginPage'))
+const AdminOverviewPage = lazy(() => import('./pages/Admin/AdminOverviewPage'))
+const AdminB2COrdersPage = lazy(() => import('./pages/Admin/AdminB2COrdersPage'))
+const AdminB2BOrdersPage = lazy(() => import('./pages/Admin/AdminB2BOrdersPage'))
+const AdminProductsPage = lazy(() => import('./pages/Admin/AdminProductsPage'))
+const AdminInventoryPage = lazy(() => import('./pages/Admin/AdminInventoryPage'))
+const AdminCustomersPage = lazy(() => import('./pages/Admin/AdminCustomersPage'))
+const AdminCompaniesPage = lazy(() => import('./pages/Admin/AdminCompaniesPage'))
+const AdminContractsPage = lazy(() => import('./pages/Admin/AdminContractsPage'))
+const AdminFinancePage = lazy(() => import('./pages/Admin/AdminFinancePage'))
+const AdminLoyaltyPage = lazy(() => import('./pages/Admin/AdminLoyaltyPage'))
+const AdminGamePage = lazy(() => import('./pages/Admin/AdminGamePage'))
+const AdminAiPage = lazy(() => import('./pages/Admin/AdminAiPage'))
+const AdminSettingsPage = lazy(() => import('./pages/Admin/AdminSettingsPage'))
+const AdminReplenishmentPage = lazy(() => import('./pages/Admin/AdminReplenishmentPage'))
+const AdminMarketIntelligencePage = lazy(() => import('./pages/Admin/AdminMarketIntelligencePage'))
+const AdminCustomerGrowthPage = lazy(() => import('./pages/Admin/AdminCustomerGrowthPage'))
+
+function Lazy({ children }) {
+  return <Suspense fallback={<RouteFallback />}>{children}</Suspense>
+}
 
 function MainLayout() {
   return (
     <div className="ak-app">
+      <ReferralCapture />
+      <SignInPromoBar />
       <SeasonalAnnouncementBar />
       <Navbar />
       <AnimatedOutlet />
       <Footer />
       <IndividualAiLauncher />
+      <CartRecoveryBanner />
     </div>
   )
 }
@@ -77,11 +109,23 @@ function MainLayout() {
 function NavbarOnlyLayout() {
   return (
     <div className="ak-app">
+      <ReferralCapture />
+      <SignInPromoBar />
       <SeasonalAnnouncementBar />
       <Navbar />
       <AnimatedOutlet />
     </div>
   )
+}
+
+function RegisterRedirect() {
+  const location = useLocation()
+  return <Navigate to={`/registrieren/privat${location.search || ''}`} replace />
+}
+
+function HomeRedirect() {
+  const location = useLocation()
+  return <Navigate to={`/unsere-geschichte${location.search || ''}`} replace />
 }
 
 function PrivatkundenEntry() {
@@ -91,7 +135,27 @@ function PrivatkundenEntry() {
 
 function ProductDetailRoute() {
   const { slug } = useParams()
-  return <ProductDetailPage key={slug} />
+  return (
+    <Lazy>
+      <ProductDetailPage key={slug} />
+    </Lazy>
+  )
+}
+
+function LogisticsB2C() {
+  return (
+    <Lazy>
+      <LogisticsShipmentsPage kind="b2c" />
+    </Lazy>
+  )
+}
+
+function LogisticsB2B() {
+  return (
+    <Lazy>
+      <LogisticsShipmentsPage kind="b2b" />
+    </Lazy>
+  )
 }
 
 function App() {
@@ -102,103 +166,160 @@ function App() {
   return (
     <BrowserRouter>
       <SeasonalThemeProvider>
-      <Routes>
-        <Route
-          path="/willkommensspiel"
-          element={<WelcomeGameApp />}
-        />
-        <Route
-          path="/demo-b2b"
-          element={
-            <PageTransition>
-              <DemoB2BLogin />
-            </PageTransition>
-          }
-        />
-        <Route
-          path="/demo-admin"
-          element={
-            <PageTransition>
-              <DemoAdminLogin />
-            </PageTransition>
-          }
-        />
-        <Route path="/onboarding-unternehmen" element={<Navigate to="/unternehmen" replace />} />
+        <PwaInstallPrompt />
+        <PwaUpdateToast />
+        <PwaConnectivity />
+        <Routes>
+          <Route
+            path="/willkommensspiel"
+            element={
+              <Lazy>
+                <WelcomeGameApp />
+              </Lazy>
+            }
+          />
+          <Route
+            path="/demo-b2b"
+            element={
+              <Lazy>
+                <PageTransition>
+                  <DemoB2BLogin />
+                </PageTransition>
+              </Lazy>
+            }
+          />
+          <Route
+            path="/demo-admin"
+            element={
+              <Lazy>
+                <PageTransition>
+                  <DemoAdminLogin />
+                </PageTransition>
+              </Lazy>
+            }
+          />
+          <Route path="/onboarding-unternehmen" element={<Navigate to="/unternehmen" replace />} />
 
-        <Route
-          path="/admin/anmelden"
-          element={
-            <PageTransition>
-              <AdminLoginPage />
-            </PageTransition>
-          }
-        />
-        <Route path="/admin" element={<AdminLayout />}>
-          <Route index element={<AdminOverviewPage />} />
-          <Route path="bestellungen" element={<AdminB2COrdersPage />} />
-          <Route path="b2b-bestellungen" element={<AdminB2BOrdersPage />} />
-          <Route path="produkte" element={<AdminProductsPage />} />
-          <Route path="bestand" element={<AdminInventoryPage />} />
-          <Route path="kunden" element={<AdminCustomersPage />} />
-          <Route path="unternehmen" element={<AdminCompaniesPage />} />
-          <Route path="vertraege" element={<AdminContractsPage />} />
-          <Route path="finanzen" element={<AdminFinancePage />} />
-          <Route path="treue" element={<AdminLoyaltyPage />} />
-          <Route path="willkommensspiel" element={<AdminGamePage />} />
-          <Route path="ki" element={<AdminAiPage />} />
-          <Route path="einstellungen" element={<AdminSettingsPage />} />
-        </Route>
+          <Route
+            path="/admin/anmelden"
+            element={
+              <Lazy>
+                <PageTransition>
+                  <AdminLoginPage />
+                </PageTransition>
+              </Lazy>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <Lazy>
+                <AdminLayout />
+              </Lazy>
+            }
+          >
+            <Route index element={<Lazy><AdminOverviewPage /></Lazy>} />
+            <Route path="bestellungen" element={<Lazy><AdminB2COrdersPage /></Lazy>} />
+            <Route path="b2b-bestellungen" element={<Lazy><AdminB2BOrdersPage /></Lazy>} />
+            <Route path="produkte" element={<Lazy><AdminProductsPage /></Lazy>} />
+            <Route path="bestand" element={<Lazy><AdminInventoryPage /></Lazy>} />
+            <Route path="germany-replenishment" element={<Lazy><AdminReplenishmentPage /></Lazy>} />
+            <Route path="market-intelligence" element={<Lazy><AdminMarketIntelligencePage /></Lazy>} />
+            <Route path="customer-growth" element={<Lazy><AdminCustomerGrowthPage /></Lazy>} />
+            <Route path="kunden" element={<Lazy><AdminCustomersPage /></Lazy>} />
+            <Route path="unternehmen" element={<Lazy><AdminCompaniesPage /></Lazy>} />
+            <Route path="vertraege" element={<Lazy><AdminContractsPage /></Lazy>} />
+            <Route path="finanzen" element={<Lazy><AdminFinancePage /></Lazy>} />
+            <Route path="treue" element={<Lazy><AdminLoyaltyPage /></Lazy>} />
+            <Route path="willkommensspiel" element={<Lazy><AdminGamePage /></Lazy>} />
+            <Route path="ki" element={<Lazy><AdminAiPage /></Lazy>} />
+            <Route path="einstellungen" element={<Lazy><AdminSettingsPage /></Lazy>} />
+          </Route>
 
-        <Route element={<NavbarOnlyLayout />}>
-          <Route path="/anmelden" element={<LoginPage />} />
-          <Route path="/registrieren" element={<Navigate to="/registrieren/privat" replace />} />
-          <Route path="/registrieren/privat" element={<RegisterB2CPage />} />
-          <Route path="/registrieren/unternehmen" element={<RegisterB2BPage />} />
-          <Route path="/passwort-vergessen" element={<ForgotPasswordPage />} />
-          <Route path="/passwort-zuruecksetzen" element={<ResetPasswordPage />} />
-          <Route path="/konto-auswaehlen" element={<KontoAuswaehlen />} />
-          <Route path="/ki-assistent" element={<AiChatPage />} />
-        </Route>
+          <Route
+            path="/logistics/login"
+            element={
+              <Lazy>
+                <PageTransition>
+                  <LogisticsLoginPage />
+                </PageTransition>
+              </Lazy>
+            }
+          />
+          <Route
+            path="/logistics"
+            element={
+              <Lazy>
+                <LogisticsLayout />
+              </Lazy>
+            }
+          >
+            <Route index element={<Lazy><LogisticsDashboardPage /></Lazy>} />
+            <Route path="b2c" element={<LogisticsB2C />} />
+            <Route path="b2b" element={<LogisticsB2B />} />
+            <Route path="replenishment" element={<Lazy><LogisticsReplenishmentPage /></Lazy>} />
+            <Route path="inventory" element={<Lazy><LogisticsInventoryPage /></Lazy>} />
+          </Route>
+          <Route path="/logistik" element={<Navigate to="/logistics" replace />} />
+          <Route path="/demo-logistik" element={<Navigate to="/logistics/login" replace />} />
+          <Route path="/logistics/anmelden" element={<Navigate to="/logistics/login" replace />} />
 
-        <Route path="/unternehmen" element={<B2BLayout />}>
-          <Route index element={<BusinessHomePage />} />
-          <Route path="dashboard" element={<BusinessDashboardPage />} />
-          <Route path="produkte" element={<ProductInfoPage />} />
-          <Route path="produkte/:slug" element={<B2BProductDetailPage />} />
-          <Route path="produktinformationen" element={<Navigate to="/unternehmen/produkte" replace />} />
-          <Route path="anfrage" element={<CommercialRequestPage />} />
-          <Route path="angebote" element={<CommercialOffersPage />} />
-          <Route path="auftraege" element={<CommercialOrdersPage />} />
-          <Route path="auftraege/:orderId" element={<CommercialOrderDetailPage />} />
-          <Route path="dokumente" element={<BusinessDocumentsPage />} />
-          <Route path="vereinbarungen" element={<BusinessAgreementsPage />} />
-          <Route path="sendungen" element={<BusinessShipmentsPage />} />
-          <Route path="rechnungen" element={<BusinessInvoicesPage />} />
-          <Route path="grosshandel" element={<Navigate to="/unternehmen/anfrage" replace />} />
-          <Route path="bestellen/:slug" element={<Navigate to="/unternehmen/anfrage" replace />} />
-          <Route path="kasse" element={<Navigate to="/unternehmen/anfrage" replace />} />
-          <Route path="bestaetigung/:orderId" element={<Navigate to="/unternehmen/auftraege" replace />} />
-          <Route path="verfolgen/:orderId" element={<Navigate to="/unternehmen/auftraege" replace />} />
-          <Route path="konto" element={<BusinessAccountPage />} />
-          <Route path="ki-berater" element={<Navigate to="/unternehmen/dashboard" replace />} />
-        </Route>
+          <Route element={<NavbarOnlyLayout />}>
+            <Route path="/anmelden" element={<Lazy><LoginPage /></Lazy>} />
+            <Route path="/registrieren" element={<RegisterRedirect />} />
+            <Route path="/registrieren/privat" element={<Lazy><RegisterB2CPage /></Lazy>} />
+            <Route path="/registrieren/unternehmen" element={<Lazy><RegisterB2BPage /></Lazy>} />
+            <Route path="/passwort-vergessen" element={<Lazy><ForgotPasswordPage /></Lazy>} />
+            <Route path="/passwort-zuruecksetzen" element={<Lazy><ResetPasswordPage /></Lazy>} />
+            <Route path="/konto-auswaehlen" element={<Lazy><KontoAuswaehlen /></Lazy>} />
+            <Route path="/ki-assistent" element={<Lazy><AiChatPage /></Lazy>} />
+          </Route>
 
-        <Route element={<MainLayout />}>
-          <Route path="/" element={<Navigate to="/unsere-geschichte" replace />} />
-          <Route path="/unsere-geschichte" element={<UnsereGeschichte />} />
-          <Route path="/shop" element={<ShopPage />} />
-          <Route path="/shop/:slug" element={<ProductDetailRoute />} />
-          <Route path="/warenkorb" element={<CartPage />} />
-          <Route path="/bestellung" element={<CheckoutPage />} />
-          <Route path="/bestellung/bestaetigung/:orderId" element={<OrderConfirmationPage />} />
-          <Route path="/bestellung/verfolgen/:orderId" element={<OrderTrackingPage />} />
-          <Route path="/konto" element={<AccountPage />} />
-          <Route path="/treueprogramm" element={<LoyaltyPage />} />
-          <Route path="/demo-logistik" element={<LogisticsDemoPage />} />
-          <Route path="/unser-oel" element={<Navigate to="/shop" replace />} />
-          <Route path="/privatkunden" element={<PrivatkundenEntry />} />
-        </Route>
-      </Routes>
+          <Route
+            path="/unternehmen"
+            element={
+              <Lazy>
+                <B2BLayout />
+              </Lazy>
+            }
+          >
+            <Route index element={<Lazy><BusinessHomePage /></Lazy>} />
+            <Route path="dashboard" element={<Lazy><BusinessDashboardPage /></Lazy>} />
+            <Route path="produkte" element={<Lazy><ProductInfoPage /></Lazy>} />
+            <Route path="produkte/:slug" element={<Lazy><B2BProductDetailPage /></Lazy>} />
+            <Route path="produktinformationen" element={<Navigate to="/unternehmen/produkte" replace />} />
+            <Route path="anfrage" element={<Lazy><CommercialRequestPage /></Lazy>} />
+            <Route path="angebote" element={<Lazy><CommercialOffersPage /></Lazy>} />
+            <Route path="auftraege" element={<Lazy><CommercialOrdersPage /></Lazy>} />
+            <Route path="auftraege/:orderId" element={<Lazy><CommercialOrderDetailPage /></Lazy>} />
+            <Route path="dokumente" element={<Lazy><BusinessDocumentsPage /></Lazy>} />
+            <Route path="vereinbarungen" element={<Lazy><BusinessAgreementsPage /></Lazy>} />
+            <Route path="sendungen" element={<Lazy><BusinessShipmentsPage /></Lazy>} />
+            <Route path="rechnungen" element={<Lazy><BusinessInvoicesPage /></Lazy>} />
+            <Route path="grosshandel" element={<Navigate to="/unternehmen/anfrage" replace />} />
+            <Route path="bestellen/:slug" element={<Navigate to="/unternehmen/anfrage" replace />} />
+            <Route path="kasse" element={<Navigate to="/unternehmen/anfrage" replace />} />
+            <Route path="bestaetigung/:orderId" element={<Navigate to="/unternehmen/auftraege" replace />} />
+            <Route path="verfolgen/:orderId" element={<Navigate to="/unternehmen/auftraege" replace />} />
+            <Route path="konto" element={<Lazy><BusinessAccountPage /></Lazy>} />
+            <Route path="ki-berater" element={<Lazy><BusinessAiAdvisorPage /></Lazy>} />
+          </Route>
+
+          <Route element={<MainLayout />}>
+            <Route path="/" element={<HomeRedirect />} />
+            <Route path="/unsere-geschichte" element={<UnsereGeschichte />} />
+            <Route path="/shop" element={<ShopPage />} />
+            <Route path="/shop/:slug" element={<ProductDetailRoute />} />
+            <Route path="/warenkorb" element={<Lazy><CartPage /></Lazy>} />
+            <Route path="/bestellung" element={<Lazy><CheckoutPage /></Lazy>} />
+            <Route path="/bestellung/bestaetigung/:orderId" element={<Lazy><OrderConfirmationPage /></Lazy>} />
+            <Route path="/bestellung/verfolgen/:orderId" element={<Lazy><OrderTrackingPage /></Lazy>} />
+            <Route path="/konto" element={<Lazy><AccountPage /></Lazy>} />
+            <Route path="/treueprogramm" element={<Lazy><LoyaltyPage /></Lazy>} />
+            <Route path="/unser-oel" element={<Navigate to="/shop" replace />} />
+            <Route path="/privatkunden" element={<PrivatkundenEntry />} />
+          </Route>
+        </Routes>
       </SeasonalThemeProvider>
     </BrowserRouter>
   )

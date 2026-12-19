@@ -4,7 +4,6 @@ import {
   AuthService,
   FULFILLMENT_FLOW,
   ORDER_STATUS,
-  ORDER_STATUS_LABELS,
   OrderService,
   formatEuro,
 } from '../../services'
@@ -13,10 +12,22 @@ import './ShopTheme.css'
 import './CartAccount.css'
 import './CheckoutFlow.css'
 
+const STATUS_I18N = {
+  eingegangen: 'shopOrderStatusReceived',
+  bestaetigt: 'shopOrderStatusConfirmed',
+  vorbereitung: 'shopOrderStatusPreparing',
+  versendet: 'shopOrderStatusShipped',
+  zustellung: 'shopOrderStatusDelivering',
+  zugestellt: 'shopOrderStatusDelivered',
+  storniert: 'shopOrderStatusCancelled',
+  retoure: 'shopOrderStatusReturned',
+}
+
 function OrderTrackingPage() {
   const { orderId } = useParams()
   const { t, tf, isRtl, formatDateTime } = useLanguage()
   const [order, setOrder] = useState(null)
+  const statusLabel = (status) => t[STATUS_I18N[status]] || status
 
   useEffect(() => {
     let alive = true
@@ -75,7 +86,7 @@ function OrderTrackingPage() {
           </h1>
           <p className="ak-bag__lead">
             {t.shopTrackLead}{' '}
-            <strong>{ORDER_STATUS_LABELS[order.status] || order.status}</strong>
+            <strong>{statusLabel(order.status)}</strong>
           </p>
         </header>
 
@@ -87,7 +98,7 @@ function OrderTrackingPage() {
               <li key={status} className={done ? 'is-done' : ''}>
                 <span className="ak-track__dot" aria-hidden="true" />
                 <div>
-                  <strong>{ORDER_STATUS_LABELS[status] || status}</strong>
+                  <strong>{statusLabel(status)}</strong>
                   {history ? <p>{formatDateTime(history.at)}</p> : <p>{t.shopTrackPending}</p>}
                 </div>
               </li>

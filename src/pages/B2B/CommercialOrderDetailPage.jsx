@@ -18,7 +18,11 @@ const PRODUCTION = ['confirmed', 'in_production', 'packaging', 'ready_for_pickup
 const TRANSIT = ['collected', 'export_preparation', 'in_transit', 'customs_clearance', 'arrived_in_germany', 'out_for_delivery']
 
 function currentOffer(order) {
-  return (order.offers || []).find((item) => item.version === order.currentOfferVersion && ['sent', 'accepted'].includes(item.status)) || null
+  const offers = order.offers || []
+  const version = Number(order.currentOfferVersion) || 0
+  const match = offers.find((item) => item.version === version && ['sent', 'accepted'].includes(item.status))
+  if (match) return match
+  return [...offers].reverse().find((item) => ['sent', 'accepted'].includes(item.status)) || null
 }
 
 function shipActionLabel(action, t) {
@@ -41,7 +45,12 @@ function stageOf(order) {
   if (order.status === 'delivered') return 'receipt'
   if (TRANSIT.includes(order.status)) return 'shipping'
   if (PRODUCTION.includes(order.status)) return 'production'
-  if (order.agreement || order.status === 'awaiting_confirmation' || order.status === 'offer_accepted') return 'contract'
+  // Formal agreement only — requestMeta stored in agreement JSON must not skip the offer stage.
+  const hasContract = Boolean(
+    order.agreement
+    && (order.agreement.id || order.agreement.offerVersion || order.agreement.approvals || Array.isArray(order.agreement.lines)),
+  )
+  if (hasContract || order.status === 'awaiting_confirmation' || order.status === 'offer_accepted') return 'contract'
   if (['preparing_commercial_offer', 'offer_sent', 'revision_requested'].includes(order.status)) return 'offer'
   return 'review'
 }
@@ -67,12 +76,25 @@ function CommercialOrderDetailPage() {
     if (!AuthService.isB2BLoggedIn()) return undefined
     async function load() {
       const found = await CommercialOrderService.getById(orderId)
-      const key = AuthService.getCurrentUser()?.email
-      if (found && found.businessKey !== `b2b:${String(key || '').toLowerCase()}`) {
+      if (!found) {
+        setOrder(null)
+        setMessage('')
+        return
+      }
+      const session = AuthService.getSession?.() || null
+      const user = AuthService.getCurrentUser?.() || null
+      const email = String(user?.email || session?.email || '').toLowerCase()
+      const userId = session?.userId || user?.id || null
+      const owns =
+        (userId && (found.userId === userId || found.businessKey === `uid:${userId}`)) ||
+        (email && found.businessKey === `b2b:${email}`) ||
+        (email && String(found.businessEmail || '').toLowerCase() === email)
+      if (!owns) {
         setOrder(null)
         setMessage('forbidden')
         return
       }
+      setMessage('')
       setOrder(found)
       setEditItems((found?.items || []).map((item) => ({ ...item })))
       setEditAddress({ ...(found?.deliveryAddress || found?.shippingAddress || {}) })
@@ -141,6 +163,11 @@ function CommercialOrderDetailPage() {
       postal: t.b2bErrAddress,
       moq: t.b2bErrMoq,
       'delivery-issue-open': t.b2bIssueWaiting,
+      forbidden: t.b2bForbidden,
+      offer: t.b2bWaitingOffer,
+      persist: t.b2bErrSubmit,
+      auth: t.b2bForbidden,
+      'not-found': t.b2bErrSubmit,
     }[result?.reason]
     return mapped || t.b2bErrSubmit
   }
@@ -173,7 +200,14 @@ function CommercialOrderDetailPage() {
     if (kind === 'reject') result = await CommercialOrderService.rejectOffer(order.id, comment || t.b2bOfferRejectedDefault)
     if (kind === 'revise') result = await CommercialOrderService.requestOfferRevision(order.id, comment)
     setMessage(result?.ok ? t.b2bActionSaved : actionError(result))
-    if (result?.ok) setComment('')
+    if (result?.ok) {
+      setComment('')
+      if (result.order) setOrder(result.order)
+      else {
+        const fresh = await CommercialOrderService.getById(order.id)
+        if (fresh) setOrder(fresh)
+      }
+    }
   }
 
   async function reorder() {
@@ -476,6 +510,11 @@ function CommercialOrderDetailPage() {
                 <button type="button" className="ak-req__btn" onClick={async () => {
                   const result = await CommercialOrderService.confirmReceipt(order.id)
                   setMessage(result.ok ? t.b2bActionSaved : actionError(result))
+                  if (result?.ok && result.order) setOrder(result.order)
+                  else if (result?.ok) {
+                    const fresh = await CommercialOrderService.getById(order.id)
+                    if (fresh) setOrder(fresh)
+                  }
                 }}>{t.b2bConfirmReceipt}</button>
                 <button type="button" className="ak-req__btn ak-req__btn--ghost" onClick={() => setIssueOpen(true)}>{t.b2bReportIssue}</button>
               </div>
@@ -485,6 +524,11 @@ function CommercialOrderDetailPage() {
                   <button type="button" className="ak-req__btn ak-req__btn--ghost" onClick={async () => {
                     const result = await CommercialOrderService.confirmReceipt(order.id, { issue })
                     setMessage(result.ok ? t.b2bActionSaved : actionError(result))
+                    if (result?.ok && result.order) setOrder(result.order)
+                    else if (result?.ok) {
+                      const fresh = await CommercialOrderService.getById(order.id)
+                      if (fresh) setOrder(fresh)
+                    }
                   }}>{t.b2bReportIssue}</button>
                 </>
               ) : null}

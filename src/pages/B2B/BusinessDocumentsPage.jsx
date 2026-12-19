@@ -17,7 +17,7 @@ import {
   Activity,
 } from 'lucide-react'
 import { AuthService, CommercialOrderService } from '../../services'
-import { businessKeyFromSession, getDb } from '../../services/mockDb'
+import { businessKeyFromSession } from '../../services/mockDb'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { formatDay, money } from './b2bFormat'
 import { agreementStatusLabel } from './AgreementPreview'
@@ -138,7 +138,7 @@ function BusinessDocumentsPage() {
       const [nextOrders] = await Promise.all([CommercialOrderService.listForBusiness()])
       if (!active) return
       setOrders(nextOrders)
-      setInvoices(getDb().businessInvoices?.[businessKey] || [])
+      setInvoices(await CommercialOrderService.listInvoicesForBusiness(businessKey))
     }
     load()
     const unsubscribe = CommercialOrderService.subscribe(load)

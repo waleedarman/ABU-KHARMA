@@ -77,11 +77,12 @@ function remoteToLocalProduct(row, sizes) {
     priceValue: fromCents / 100,
     priceFrom: formatEuroFromCents(fromCents),
     sizes: mappedSizes,
-    // Local media assets stay authoritative (CDN paths live in repo)
-    photo: local.photo,
-    gallery: local.gallery,
-    inStock: true,
-    active: true,
+    photoPath: row.photo_path || null,
+    photo: row.photo_path || local.photo,
+    gallery: row.photo_path ? [row.photo_path, ...(local.gallery || []).slice(1)] : local.gallery,
+    inStock: row.listed !== false,
+    active: row.listed !== false,
+    listed: row.listed !== false,
   }
 }
 
@@ -145,6 +146,11 @@ async function loadRemoteCatalog(includeUnlisted = false) {
 export const ProductService = {
   usesRemote,
 
+  invalidateCatalogCache() {
+    catalogCache = null
+    catalogCachedAt = 0
+  },
+
   /** Last successful server catalog — never PLATFORM seed when remote is on. */
   listTrusted() {
     if (usesRemote()) {
@@ -179,8 +185,9 @@ export const ProductService = {
     const remote = await loadRemoteCatalog(false)
     if (remote?.length) return filterListed(remote)
     if (usesRemote()) {
+      // Live mode: never inject PLATFORM seed when the remote catalog is down.
       const trusted = this.listTrusted()
-      if (trusted.length) return trusted
+      return trusted.length ? trusted : []
     }
     return this.list()
   },
@@ -192,6 +199,7 @@ export const ProductService = {
   async listAllAdminAsync() {
     const remote = await loadRemoteCatalog(true)
     if (remote?.length) return remote.map((p) => withCatalogOverride(p))
+    if (usesRemote()) return []
     return this.listAllAdmin()
   },
 

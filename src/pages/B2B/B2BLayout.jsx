@@ -80,6 +80,13 @@ function B2BLayout() {
   }, [])
 
   useEffect(() => {
+    setMenuOpen(false)
+    setAccountOpen(false)
+    setNotifyOpen(false)
+    setLangOpen(false)
+  }, [pathname])
+
+  useEffect(() => {
     const sync = () => setRequestCount(readRequestDraft().length)
     sync()
     window.addEventListener('abu-kharma-b2b-request', sync)
@@ -280,12 +287,12 @@ function B2BLayout() {
                 </Link>
               )}
             </div>
-            <Link to="/unternehmen/anfrage" className="ak-b2b-refnav__request">
+            <Link to="/unternehmen/anfrage" className="ak-b2b-refnav__request" aria-label={`${t.b2bMyRequest} (${requestCount})`}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path d="M8 7h11M8 12h11M8 17h7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
                 <path d="M5 7h.01M5 12h.01M5 17h.01" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
               </svg>
-              {t.b2bMyRequest} ({requestCount})
+              <span>{t.b2bMyRequest} ({requestCount})</span>
             </Link>
           </div>
         </div>

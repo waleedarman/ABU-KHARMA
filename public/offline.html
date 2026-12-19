@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#791326" />
+    <title>ABU KHARMA — Offline</title>
+    <style>
+      :root {
+        --burgundy: #791326;
+        --ivory: #faf3e8;
+        --ink: #30241f;
+        --muted: #75645b;
+        --line: #e5d5c1;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background:
+          radial-gradient(ellipse at 20% 0%, color-mix(in srgb, var(--burgundy) 8%, transparent), transparent 50%),
+          var(--ivory);
+        color: var(--ink);
+        font-family: Georgia, 'Times New Roman', serif;
+      }
+      .card {
+        width: min(440px, 100%);
+        text-align: center;
+        padding: 36px 28px;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: #fffdf9;
+        box-shadow: 0 18px 40px rgba(48, 36, 31, 0.08);
+      }
+      img {
+        width: 88px;
+        height: 88px;
+        object-fit: contain;
+        margin-bottom: 18px;
+      }
+      h1 {
+        margin: 0 0 10px;
+        color: var(--burgundy);
+        font-size: clamp(1.5rem, 4vw, 1.85rem);
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0 0 22px;
+        color: var(--muted);
+        font-family: system-ui, sans-serif;
+        font-size: 0.95rem;
+        line-height: 1.55;
+      }
+      a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0 20px;
+        border-radius: 999px;
+        background: var(--burgundy);
+        color: #fff;
+        text-decoration: none;
+        font-family: system-ui, sans-serif;
+        font-size: 0.9rem;
+        font-weight: 600;
+      }
+      [lang='ar'] body, [dir='rtl'] body { font-family: 'Segoe UI', Tahoma, sans-serif; }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <img src="/pwa/icon-192.png" alt="ABU KHARMA" width="88" height="88" />
+      <h1>ABU KHARMA</h1>
+      <p id="msg">
+        You are offline. Cached pages may still open. Orders, payments, and account actions need a connection.
+      </p>
+      <a href="/" id="retry">Try again</a>
+    </main>
+    <script>
+      var lang = (navigator.language || 'de').slice(0, 2)
+      var copy = {
+        de: {
+          msg: 'Sie sind offline. Zwischengespeicherte Seiten können weiterhin öffnen. Bestellungen, Zahlungen und Kontoaktionen brauchen eine Verbindung.',
+          retry: 'Erneut versuchen',
+        },
+        en: {
+          msg: 'You are offline. Cached pages may still open. Orders, payments, and account actions need a connection.',
+          retry: 'Try again',
+        },
+        ar: {
+          msg: 'أنت غير متصل. قد تبقى الصفحات المخزّنة متاحة. الطلبات والدفع والحساب تحتاج اتصالاً.',
+          retry: 'إعادة المحاولة',
+        },
+      }
+      var c = copy[lang] || copy.de
+      document.getElementById('msg').textContent = c.msg
+      document.getElementById('retry').textContent = c.retry
+      if (lang === 'ar') {
+        document.documentElement.lang = 'ar'
+        document.documentElement.dir = 'rtl'
+      }
+      document.getElementById('retry').addEventListener('click', function (e) {
+        e.preventDefault()
+        location.reload()
+      })
+    </script>
+  </body>
+</html>

@@ -1,25 +1,31 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAdminI18n } from './useAdminI18n'
 import { AdminService } from '../../services'
 import { useAdminPageLoad } from './useAdminPageLoad'
 import { adminCacheGet, adminCacheSet } from './adminCache'
 import { prefetchAdminCore } from './adminPrefetch'
 import { adminProductLabel, adminSizeLabel } from './adminLabels'
-import { DataTable, EmptyState, Modal, NoticeModal, PageSkeleton, Status } from './AdminUi'
+import { DataTable, EmptyState, Modal, NoticeModal, PageHeader, PageSkeleton, Status } from './AdminUi'
 
 function AdminInventoryPage() {
   const { t, tf, formatDateTime } = useAdminI18n()
+  const [searchParams, setSearchParams] = useSearchParams()
   const cachedInv = adminCacheGet('admin:inventory')
   const [data, setData] = useState(
     () => cachedInv || { rows: [], movements: [], threshold: 15 },
   )
+  const [products, setProducts] = useState([])
   const [delta, setDelta] = useState('5')
   const [note, setNote] = useState('')
   const [target, setTarget] = useState(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('')
+  const [locationFilter, setLocationFilter] = useState('de')
   const [tab, setTab] = useState('adjust')
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [addOpen, setAddOpen] = useState(false)
+  const [addForm, setAddForm] = useState({ productId: '', sizeId: '', qty: '10', note: '', location: 'de' })
   const [thresholdDraft, setThresholdDraft] = useState('15')
   const [notice, setNotice] = useState(null)
   const [confirm, setConfirm] = useState(null)
@@ -28,13 +34,21 @@ function AdminInventoryPage() {
   const ready = useAdminPageLoad(
     async () => {
       await prefetchAdminCore()
-      const next = adminCacheGet('admin:inventory') || (await AdminService.getInventory())
-      adminCacheSet('admin:inventory', next)
-      setData(next)
-      setThresholdDraft(String(next.threshold ?? 15))
+      const cached = adminCacheGet('admin:inventory')
+      const [inventory, catalog] = await Promise.all([
+        cached ? Promise.resolve(cached) : AdminService.getInventory(),
+        AdminService.listProducts(),
+      ])
+      adminCacheSet('admin:inventory', inventory)
+      setData(inventory)
+      setProducts(Array.isArray(catalog) ? catalog : [])
+      setThresholdDraft(String(inventory.threshold ?? 15))
       if (target) {
-        const refreshed = next.rows.find(
-          (r) => r.productId === target.productId && String(r.sizeId) === String(target.sizeId),
+        const refreshed = inventory.rows.find(
+          (r) =>
+            r.productId === target.productId &&
+            String(r.sizeId) === String(target.sizeId) &&
+            (r.location || 'de') === (target.location || 'de'),
         )
         if (refreshed) setTarget(refreshed)
       }
@@ -43,29 +57,65 @@ function AdminInventoryPage() {
     { initialReady: Boolean(cachedInv?.rows?.length) },
   )
 
+  function openAddStock() {
+    setTarget(null)
+    setAddForm({
+      productId: products[0]?.id || '',
+      sizeId: products[0]?.sizes?.[0]?.id || '',
+      qty: '10',
+      note: '',
+      location: locationFilter || 'de',
+    })
+    setAddOpen(true)
+  }
+
+  useEffect(() => {
+    if (!ready || searchParams.get('new') !== '1') return
+    if (!products.length) return
+    openAddStock()
+    const next = new URLSearchParams(searchParams)
+    next.delete('new')
+    setSearchParams(next, { replace: true })
+  }, [ready, products, locationFilter, searchParams, setSearchParams])
+
+  const addSizes = useMemo(() => {
+    const product = products.find((item) => item.id === addForm.productId)
+    return product?.sizes || []
+  }, [products, addForm.productId])
+
+  const locationScoped = useMemo(
+    () => data.rows.filter((row) => (row.location || 'de') === locationFilter),
+    [data.rows, locationFilter],
+  )
+
   const filterTabs = useMemo(
     () => [
-      { id: 'all', label: t.adminAllSkus, count: data.rows.length },
-      { id: 'low', label: t.adminLowStock, count: data.rows.filter((r) => r.low).length },
+      { id: 'all', label: t.adminAllSkus, count: locationScoped.length },
+      { id: 'low', label: t.adminLowStock, count: locationScoped.filter((r) => r.low).length },
     ],
-    [data.rows, t.adminAllSkus, t.adminLowStock],
+    [locationScoped, t.adminAllSkus, t.adminLowStock],
   )
 
   const rows = useMemo(() => {
     const term = query.trim().toLowerCase()
-    return data.rows.filter((row) => {
+    return locationScoped.filter((row) => {
       if (filter === 'low' && !row.low) return false
       if (!term) return true
       const label = adminProductLabel(row.productId)
       const hay = `${row.name || ''} ${label} ${row.sizeLabel || ''} ${row.sizeId || ''}`.toLowerCase()
       return hay.includes(term)
     })
-  }, [data.rows, filter, query])
+  }, [locationScoped, filter, query])
 
   const history = useMemo(() => {
     if (!target) return []
     return data.movements
-      .filter((m) => m.productId === target.productId && String(m.sizeId) === String(target.sizeId))
+      .filter(
+        (m) =>
+          m.productId === target.productId &&
+          String(m.sizeId) === String(target.sizeId) &&
+          (m.location || 'de') === (target.location || 'de'),
+      )
       .slice(0, 20)
   }, [data.movements, target])
 
@@ -127,6 +177,7 @@ function AdminInventoryPage() {
         target.sizeId,
         confirm.sign * confirm.qty,
         confirm.note,
+        target.location || locationFilter || 'de',
       )
       if (!result.ok) {
         setConfirm(null)
@@ -166,12 +217,66 @@ function AdminInventoryPage() {
     }
   }
 
+  async function submitAddStock() {
+    if (busy) return
+    const qty = Math.abs(Math.floor(Number(addForm.qty) || 0))
+    if (!addForm.productId || !addForm.sizeId || qty < 1) {
+      setNotice({
+        title: t.adminNoticeError,
+        text: t.adminReasonDelta || t.adminStockAddFailed,
+        error: true,
+      })
+      return
+    }
+    setBusy(true)
+    try {
+      const result = await AdminService.addInventoryStock(
+        addForm.productId,
+        addForm.sizeId,
+        qty,
+        addForm.note.trim(),
+        addForm.location || locationFilter || 'de',
+      )
+      if (!result.ok) {
+        setNotice({
+          title: t.adminNoticeError,
+          text: t.adminStockAddFailed,
+          error: true,
+        })
+        return
+      }
+      setAddOpen(false)
+      setAddForm({ productId: '', sizeId: '', qty: '10', note: '', location: locationFilter || 'de' })
+      setNotice({ title: t.adminNoticeSuccess, text: t.adminStockAdded })
+      setLocationFilter(addForm.location || locationFilter || 'de')
+      load()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function load() {
+    Promise.all([AdminService.getInventory(), AdminService.listProducts()]).then(([inventory, catalog]) => {
+      adminCacheSet('admin:inventory', inventory)
+      setData(inventory)
+      setProducts(Array.isArray(catalog) ? catalog : [])
+    })
+  }
+
   const columns = [
+    {
+      key: 'location',
+      label: t.adminColWarehouse || t.adminInventoryLocation || 'موقع',
+      sortable: true,
+      width: '14%',
+      render: (row) =>
+        row.location === 'ps' ? t.adminWarehousePs || 'فلسطين' : t.adminWarehouseDe || 'ألمانيا',
+    },
     {
       key: 'name',
       label: t.adminColProduct,
       sortable: true,
-      width: '32%',
+      width: '28%',
       sortValue: (row) => adminProductLabel(row.productId) || row.name,
       render: (row) => (
         <>
@@ -184,21 +289,21 @@ function AdminInventoryPage() {
       key: 'sizeLabel',
       label: t.adminColSize,
       sortable: true,
-      width: '16%',
+      width: '14%',
       render: (row) => (adminSizeLabel(row.sizeId) !== '—' ? adminSizeLabel(row.sizeId) : row.sizeLabel),
     },
     {
       key: 'available',
       label: t.adminColAvailable,
       sortable: true,
-      width: '16%',
+      width: '14%',
       render: (row) => <Status tone={row.low ? 'warn' : 'ok'}>{row.available}</Status>,
     },
     {
       key: 'reserved',
       label: t.adminColReserved,
       sortable: true,
-      width: '16%',
+      width: '14%',
     },
   ]
 
@@ -208,18 +313,28 @@ function AdminInventoryPage() {
 
   return (
     <div className="ak-admin-orders">
-      <div className="ak-admin-page-toolbar">
-        <button
-          type="button"
-          className="ak-admin-btn ak-admin-btn--ghost"
-          onClick={() => {
-            setThresholdDraft(String(data.threshold ?? 15))
-            setSettingsOpen(true)
-          }}
-        >
-          {tf('adminThreshold', { n: data.threshold })}
-        </button>
-      </div>
+      <PageHeader
+        eyebrow={t.adminCatalogEyebrow || t.adminGroupCatalog}
+        title={t.adminInventoryTitle}
+        description={t.adminInventoryLead}
+        actions={
+          <>
+            <button
+              type="button"
+              className="ak-admin-btn ak-admin-btn--ghost"
+              onClick={() => {
+                setThresholdDraft(String(data.threshold ?? 15))
+                setSettingsOpen(true)
+              }}
+            >
+              {tf('adminThreshold', { n: data.threshold })}
+            </button>
+            <button type="button" className="ak-admin-btn ak-admin-btn--primary" onClick={openAddStock}>
+              {t.adminAddStock}
+            </button>
+          </>
+        }
+      />
 
       <section className="ak-admin-filterdeck" aria-label={t.adminInventoryTitle}>
         <div className="ak-admin-filterdeck__bar">
@@ -239,6 +354,19 @@ function AdminInventoryPage() {
           </label>
 
           <div className="ak-admin-filterdeck__filters">
+            <label className="ak-admin-filterdeck__field">
+              <span className="ak-admin-filterdeck__label">{t.adminInventoryLocation || t.adminColWarehouse || 'المستودع'}</span>
+              <div className="ak-admin-filterdeck__select">
+                <select
+                  value={locationFilter}
+                  onChange={(e) => setLocationFilter(e.target.value)}
+                  aria-label={t.adminInventoryLocation || 'المستودع'}
+                >
+                  <option value="de">{t.adminWarehouseDe || 'ألمانيا'}</option>
+                  <option value="ps">{t.adminWarehousePs || 'فلسطين'}</option>
+                </select>
+              </div>
+            </label>
             <label className="ak-admin-filterdeck__field">
               <span className="ak-admin-filterdeck__label">{t.adminFilterStatus}</span>
               <div className="ak-admin-filterdeck__select">
@@ -299,8 +427,8 @@ function AdminInventoryPage() {
       <DataTable
         columns={columns}
         rows={rows}
-        rowKey={(row) => `${row.productId}-${row.sizeId}`}
-        selectedKey={target ? `${target.productId}-${target.sizeId}` : null}
+        rowKey={(row) => `${row.location || 'de'}-${row.productId}-${row.sizeId}`}
+        selectedKey={target ? `${target.location || 'de'}-${target.productId}-${target.sizeId}` : null}
         onRowClick={openRow}
         pageSize={10}
         emptyTitle={filter === 'low' ? t.adminNoLowStock : t.adminNoInventory}
@@ -467,6 +595,99 @@ function AdminInventoryPage() {
             )}
           </div>
         ) : null}
+      </Modal>
+
+      <Modal
+        open={addOpen}
+        title={t.adminAddStockTitle}
+        subtitle={t.adminAddStockHint}
+        size="md"
+        onClose={() => {
+          if (!busy) setAddOpen(false)
+        }}
+        footer={
+          <>
+            <button type="button" className="ak-admin-btn ak-admin-btn--ghost" onClick={() => setAddOpen(false)} disabled={busy}>
+              {t.adminClose}
+            </button>
+            <button type="button" className="ak-admin-btn ak-admin-btn--primary" onClick={submitAddStock} disabled={busy}>
+              {busy ? '…' : t.adminStockIn}
+            </button>
+          </>
+        }
+      >
+        <div className="ak-admin-form">
+          <div className="ak-admin-field">
+            <label htmlFor="add-stock-product">{t.adminSelectProduct}</label>
+            <select
+              id="add-stock-product"
+              value={addForm.productId}
+              onChange={(e) => {
+                const productId = e.target.value
+                const product = products.find((item) => item.id === productId)
+                setAddForm({
+                  ...addForm,
+                  productId,
+                  sizeId: product?.sizes?.[0]?.id || '',
+                })
+              }}
+            >
+              <option value="">{t.adminSelectProduct}</option>
+              {products.map((product) => (
+                <option key={product.id} value={product.id}>
+                  {adminProductLabel(product.id) || product.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="ak-admin-field">
+            <label htmlFor="add-stock-size">{t.adminSelectSize}</label>
+            <select
+              id="add-stock-size"
+              value={addForm.sizeId}
+              onChange={(e) => setAddForm({ ...addForm, sizeId: e.target.value })}
+              disabled={!addSizes.length}
+            >
+              <option value="">{t.adminSelectSize}</option>
+              {addSizes.map((size) => (
+                <option key={size.id} value={size.id}>
+                  {adminSizeLabel(size.id) !== '—' ? adminSizeLabel(size.id) : size.label || size.id}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="ak-admin-field">
+            <label htmlFor="add-stock-location">{t.adminInventoryLocation || t.adminColWarehouse || 'المستودع'}</label>
+            <select
+              id="add-stock-location"
+              value={addForm.location}
+              onChange={(e) => setAddForm({ ...addForm, location: e.target.value })}
+            >
+              <option value="de">{t.adminWarehouseDe || 'ألمانيا'}</option>
+              <option value="ps">{t.adminWarehousePs || 'فلسطين'}</option>
+            </select>
+          </div>
+          <div className="ak-admin-field">
+            <label htmlFor="add-stock-qty">{t.adminQty}</label>
+            <input
+              id="add-stock-qty"
+              type="number"
+              min="1"
+              step="1"
+              value={addForm.qty}
+              onChange={(e) => setAddForm({ ...addForm, qty: e.target.value })}
+            />
+          </div>
+          <div className="ak-admin-field">
+            <label htmlFor="add-stock-note">{t.adminNote}</label>
+            <input
+              id="add-stock-note"
+              value={addForm.note}
+              onChange={(e) => setAddForm({ ...addForm, note: e.target.value })}
+              placeholder={t.adminNoteHint}
+            />
+          </div>
+        </div>
       </Modal>
 
       <Modal

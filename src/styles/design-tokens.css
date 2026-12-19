@@ -17,4 +17,12 @@
   --ak-serif-ar: 'Cairo', 'IBM Plex Sans Arabic', sans-serif;
   --ak-radius: 16px;
   --ak-button-radius: 8px;
+
+  /* Motion system — feel only, no brand color changes */
+  --ak-ease-soft: cubic-bezier(0.16, 1, 0.3, 1);
+  --ak-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ak-motion-fast: 180ms;
+  --ak-motion-base: 320ms;
+  --ak-motion-page: 420ms;
+  --ak-rise-y: 12px;
 }

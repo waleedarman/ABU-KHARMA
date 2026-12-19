@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
-import { CartService, CheckoutService, InventoryService, ProductService } from '../../services'
+import { CartService, CheckoutService, InventoryService, ProductService, ReferralService } from '../../services'
 import { useLanguage } from '../../i18n/LanguageContext'
 import './ShopTheme.css'
 import './CartAccount.css'
@@ -16,6 +16,7 @@ function CartPage() {
   const [summary, setSummary] = useState(null)
   const [coupon, setCoupon] = useState('')
   const [couponMessage, setCouponMessage] = useState('')
+  const [stockWarn, setStockWarn] = useState('')
   const [products, setProducts] = useState(() => ProductService.listTrusted())
   const delivery = CheckoutService.getDeliveryOptions().find((item) => item.id === 'standard')
 
@@ -35,12 +36,38 @@ function CartPage() {
 
   async function increase(line) {
     const availability = await InventoryService.getAvailability(line.productId, line.sizeId, line.qty + 1)
-    if (availability.ok) CartService.setQty(line.productId, line.qty + 1, line.sizeId)
+    if (availability.ok) {
+      setStockWarn('')
+      CartService.setQty(line.productId, line.qty + 1, line.sizeId)
+      return
+    }
+    const left = Number(availability.stock) || 0
+    setStockWarn(
+      left > 0
+        ? tf('shopStockShort', { n: String(left) })
+        : t.shopSold || 'Sold',
+    )
   }
 
-  function applyCoupon(event) {
+  async function applyCoupon(event) {
     event.preventDefault()
-    setCouponMessage(t.shopCartCouponUnavailable)
+    const code = coupon.trim()
+    if (!code) return
+    const result = await ReferralService.validateCoupon(code)
+    if (!result?.ok) {
+      setCouponMessage(t.shopCartCouponUnavailable)
+      return
+    }
+    try {
+      sessionStorage.setItem('abu-kharma-checkout-coupon', result.code)
+    } catch {
+      // ignore
+    }
+    setCouponMessage(
+      result.kind === 'percent'
+        ? `${result.code} · ${result.percent}%`
+        : `${result.code} · gift`,
+    )
   }
 
   const lines = summary?.lines || []
@@ -109,8 +136,10 @@ function CartPage() {
                       </p>
                       <p className="ak-bag__unit">{line.unitPriceLabel} / {line.sizeLabel}</p>
                       {!line.stockOk ? (
-                        <p className="ak-bag__stock" role="status">
-                          {tf('shopStockShort', { n: String(line.stock) })}
+                        <p className="ak-bag__stock" role="alert">
+                          {Number(line.stock) > 0
+                            ? tf('shopStockShort', { n: String(line.stock) })
+                            : t.shopSold || 'Sold'}
                         </p>
                       ) : null}
                       <div className="ak-bag__qty" aria-label={t.shopQty}>
@@ -205,6 +234,16 @@ function CartPage() {
                 {couponMessage ? <p role="status">{couponMessage}</p> : null}
               </form>
 
+              {stockWarn ? (
+                <p className="ak-bag__stock ak-bag__stock--banner" role="alert">
+                  {stockWarn}
+                </p>
+              ) : null}
+              {!summary.stockOk ? (
+                <p className="ak-bag__stock ak-bag__stock--banner" role="alert">
+                  {t.shopSold || 'Sold'}
+                </p>
+              ) : null}
               <button
                 type="button"
                 className="ak-bag__checkout"

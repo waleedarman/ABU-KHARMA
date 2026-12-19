@@ -7,6 +7,8 @@ import { getCartCount, subscribeCart } from '../shop/cart'
 import { useLanguage } from '../i18n/LanguageContext'
 import { useSeasonalTheme } from '../seasonal/SeasonalThemeContext.js'
 import SeasonalNavGarland from '../seasonal/SeasonalNavGarland'
+import { openPwaInstallPrompt } from '../pwa/pwaInstallBus'
+import { isStandaloneDisplay } from '../pwa/pwaStorage'
 import flagDe from '@ak-login/flag-de.png'
 import './Navbar.css'
 
@@ -49,6 +51,16 @@ function IconCart() {
   )
 }
 
+function IconInstall() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 3v10" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      <path d="m8.5 10.5 3.5 3.5 3.5-3.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M5 18h14" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 function Navbar() {
   const { pathname, hash } = useLocation()
   const navigate = useNavigate()
@@ -61,6 +73,7 @@ function Navbar() {
   const b2b = isB2BLoggedIn()
   const loggedIn = b2c || b2b
   const [menuOpen, setMenuOpen] = useState(false)
+  const [navOpen, setNavOpen] = useState(false)
   const [langOpen, setLangOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -95,11 +108,18 @@ function Navbar() {
       if (!rootRef.current?.contains(event.target)) {
         setMenuOpen(false)
         setLangOpen(false)
+        setNavOpen(false)
       }
     }
     document.addEventListener('pointerdown', onPointerDown)
     return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [])
+
+  useEffect(() => {
+    setNavOpen(false)
+    setMenuOpen(false)
+    setLangOpen(false)
+  }, [pathname, hash])
 
   function handleSignOut() {
     signOut()
@@ -128,7 +148,7 @@ function Navbar() {
           )}
         </NavLink>
 
-        <nav className="ak-navbar__nav" aria-label={t.navMainAria}>
+        <nav className={`ak-navbar__nav${navOpen ? ' is-open' : ''}`} aria-label={t.navMainAria}>
           {links.map((item) => {
             const isShopLink = item.id === 'produkte'
             const isBusinessLink = item.id === 'unternehmen'
@@ -154,6 +174,7 @@ function Navbar() {
                 aria-label={item.accessibleLabel}
                 title={item.accessibleLabel}
                 className={'ak-navbar__link' + (isActive ? ' ak-navbar__link--active' : '')}
+                onClick={() => setNavOpen(false)}
               >
                 {item.label}
               </Link>
@@ -162,6 +183,17 @@ function Navbar() {
         </nav>
 
         <div className="ak-navbar__actions">
+          {!isStandaloneDisplay() ? (
+            <button
+              type="button"
+              className="ak-navbar__icon-btn ak-navbar__icon-btn--install"
+              aria-label={t.pwaInstallAction || t.pwaInstallTitle}
+              title={t.pwaInstallAction || t.pwaInstallTitle}
+              onClick={() => openPwaInstallPrompt()}
+            >
+              <IconInstall />
+            </button>
+          ) : null}
           {searchOpen ? (
             <form className="ak-navbar__search" onSubmit={handleSearch}>
               <IconSearch />
@@ -289,6 +321,7 @@ function Navbar() {
               aria-expanded={langOpen}
               onClick={() => {
                 setMenuOpen(false)
+                setNavOpen(false)
                 setLangOpen((v) => !v)
               }}
             >
@@ -325,6 +358,21 @@ function Navbar() {
               </ul>
             ) : null}
           </div>
+
+          <button
+            type="button"
+            className="ak-navbar__burger"
+            aria-label={t.navMainAria}
+            aria-expanded={navOpen}
+            onClick={() => {
+              setMenuOpen(false)
+              setLangOpen(false)
+              setSearchOpen(false)
+              setNavOpen((open) => !open)
+            }}
+          >
+            <span aria-hidden="true" />
+          </button>
         </div>
       </div>
     </header>

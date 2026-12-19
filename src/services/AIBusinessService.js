@@ -1,10 +1,16 @@
 /**
  * Demo AI Business Innovation Advisor.
  * Deterministic quantity estimates; mock recommendation copy (no live AI API).
+ * Saved recommendations persist to commercial_leads (lead_type=ai_recommendation) when live.
  */
 
 import { getSession } from '../auth/mockAuth'
 import { businessKeyFromSession, getDb, subscribeDb, updateDb } from './mockDb'
+import { supabase } from '../lib/supabaseClient'
+
+function usesRemote() {
+  return Boolean(import.meta.env.VITE_SUPABASE_URL)
+}
 
 const SECTOR_COPY = {
   food: {
@@ -103,9 +109,25 @@ export const AIBusinessService = {
   },
 
   async saveRecommendation(recommendation) {
-    const key = businessKeyFromSession(getSession())
+    const session = getSession()
+    const key = businessKeyFromSession(session)
     if (!key) return { ok: false, reason: 'auth' }
     const entry = { ...recommendation, savedAt: Date.now(), businessKey: key }
+    if (usesRemote()) {
+      const userId = session?.userId
+      if (!userId) return { ok: false, reason: 'auth' }
+      const id = entry.id || `ai-rec-${Date.now()}`
+      const { error } = await supabase.from('commercial_leads').upsert({
+        id,
+        user_id: userId,
+        lead_type: 'ai_recommendation',
+        status: 'saved',
+        payload: entry,
+        updated_at: new Date().toISOString(),
+      })
+      if (error) return { ok: false, reason: 'persist', message: error.message }
+      return { ok: true, recommendation: { ...entry, id } }
+    }
     updateDb((db) => {
       const list = Array.isArray(db.businessRecommendations[key])
         ? db.businessRecommendations[key]
@@ -120,14 +142,44 @@ export const AIBusinessService = {
   },
 
   async listSaved() {
-    const key = businessKeyFromSession(getSession())
+    const session = getSession()
+    const key = businessKeyFromSession(session)
     if (!key) return []
+    if (usesRemote() && session?.userId) {
+      const { data, error } = await supabase
+        .from('commercial_leads')
+        .select('id, payload, created_at')
+        .eq('user_id', session.userId)
+        .eq('lead_type', 'ai_recommendation')
+        .order('created_at', { ascending: false })
+        .limit(40)
+      if (error) {
+        console.warn('[AIBusinessService] listSaved failed', error.message)
+        return []
+      }
+      return (data || []).map((row) => ({
+        ...(row.payload || {}),
+        id: row.id,
+        savedAt: Date.parse(row.created_at) || row.payload?.savedAt || Date.now(),
+      }))
+    }
     return getDb().businessRecommendations?.[key] || []
   },
 
   async remove(id) {
-    const key = businessKeyFromSession(getSession())
+    const session = getSession()
+    const key = businessKeyFromSession(session)
     if (!key) return { ok: false }
+    if (usesRemote() && session?.userId) {
+      const { error } = await supabase
+        .from('commercial_leads')
+        .delete()
+        .eq('id', id)
+        .eq('user_id', session.userId)
+        .eq('lead_type', 'ai_recommendation')
+      if (error) return { ok: false, reason: 'persist', message: error.message }
+      return { ok: true }
+    }
     updateDb((db) => {
       db.businessRecommendations = {
         ...db.businessRecommendations,

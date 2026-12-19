@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import AuthLayout, { MotifDivider } from './AuthLayout'
 import PasswordField from './components/PasswordField'
 import PasswordStrength from './components/PasswordStrength'
 import { useLanguage } from '../../i18n/LanguageContext'
-import { mockAuth } from '../../auth/mockAuth'
+import { mockAuth, waitForAuthReady } from '../../auth/mockAuth'
 
 function ResetPasswordPage() {
   const { t } = useLanguage()
@@ -15,6 +15,25 @@ function ResetPasswordPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
+  const [ready, setReady] = useState(false)
+  const [hasSession, setHasSession] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      await waitForAuthReady()
+      // Give URL hash session detection a moment after redirect from the email link.
+      await new Promise((resolve) => setTimeout(resolve, 250))
+      const ok = await mockAuth.hasRecoverySession()
+      if (!cancelled) {
+        setHasSession(ok)
+        setReady(true)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -27,15 +46,12 @@ function ResetPasswordPage() {
     setLoading(true)
     setError('')
     try {
-      const email = mockAuth.getPasswordResetEmail()
-      await mockAuth.resetPassword({ email, password })
+      await mockAuth.resetPassword({ password })
       setSuccess(true)
       setTimeout(() => navigate('/anmelden'), 1600)
     } catch (err) {
-      if (err.code === 'USER_NOT_FOUND') {
-        setError(t.genericError)
-      } else if (err.code === 'INVALID_RESET_TOKEN') {
-        setError(t.genericError)
+      if (err.code === 'INVALID_RESET_TOKEN') {
+        setError(t.resetLinkInvalid || t.genericError)
       } else {
         setError(t.genericError)
       }
@@ -58,9 +74,21 @@ function ResetPasswordPage() {
             {success ? t.resetSuccessText : t.resetSubtitle}
           </p>
         </header>
-        {success ? (
+
+        {!ready ? (
+          <p className="ak-auth-card__subtitle" style={{ marginTop: 18 }}>
+            {t.loading}
+          </p>
+        ) : success ? (
           <div className="ak-auth-alert ak-auth-alert--success" style={{ marginTop: 18 }}>
             {t.resetSuccessText}
+          </div>
+        ) : !hasSession ? (
+          <div className="ak-auth-alert ak-auth-alert--error" style={{ marginTop: 18 }}>
+            {t.resetLinkInvalid}
+            <p style={{ marginTop: 10 }}>
+              <Link to="/passwort-vergessen">{t.forgotPassword}</Link>
+            </p>
           </div>
         ) : (
           <form className="ak-auth-card__form" onSubmit={handleSubmit} noValidate>

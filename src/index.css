@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./styles/design-tokens.css";
+@import "./styles/motion.css";
 
 *,
 *::before,
@@ -27,21 +28,10 @@ body,
   -ms-overflow-style: none;
 }
 
-.ak-page-transition {
-  min-height: 1px;
-  will-change: opacity, transform;
-}
-
 .ak-page-transition:has(.ak-ai-page) {
   height: calc(100svh - 72px);
   max-height: calc(100svh - 72px);
   overflow: hidden;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ak-page-transition {
-    will-change: auto;
-  }
 }
 
 html,
@@ -89,26 +79,15 @@ html.is-rtl h3 {
   letter-spacing: 0;
 }
 
-html.is-rtl .ak-admin,
-html[dir='rtl'] .ak-admin,
-.ak-admin[dir='rtl'],
-.ak-admin-login[dir='rtl'] {
+/* Admin stays LTR layout; Arabic is text-only (lang=ar). */
+.ak-admin[lang='ar'],
+.ak-admin-login[lang='ar'] {
   --ad-font: 'Tajawal', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
 }
 
 html[dir='rtl'] .ak-navbar__lang-menu,
-html[dir='rtl'] .ak-navbar__menu,
-html[dir='rtl'] .ak-admin__dropdown,
-html[dir='rtl'] .ak-admin-menu__panel {
+html[dir='rtl'] .ak-navbar__menu {
   text-align: right;
-}
-
-html[dir='rtl'] .ak-admin-drawer {
-  right: auto;
-  left: 0;
-  border-left: 0;
-  border-right: 1px solid var(--ad-line-strong, #d7d0c2);
-  animation-name: ak-admin-slide-rtl;
 }
 
 @keyframes ak-admin-slide-rtl {

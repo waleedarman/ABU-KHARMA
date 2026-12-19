@@ -5,7 +5,7 @@
  * Frontend role checks are prototype gates, not production authorization.
  */
 
-import { getSession } from '../auth/mockAuth'
+import { getAccountType, getSession } from '../auth/mockAuth'
 import { getProductById } from '../data/products'
 import { AdminAuth } from './AdminAuth'
 import { InventoryService } from './InventoryService'
@@ -34,6 +34,7 @@ import {
   packagingCompatible,
   productRule,
   shipmentEstimate,
+  LOGISTICS_SUPPLIER,
 } from './wholesaleConfig'
 
 const TERMINAL = new Set([COMMERCIAL_STATUS.COMPLETED, COMMERCIAL_STATUS.REJECTED, COMMERCIAL_STATUS.CANCELLED])
@@ -50,17 +51,28 @@ function normalizeStatus(status) {
       : status)
 }
 
+function resolveCurrentOfferVersion(order) {
+  const offers = Array.isArray(order?.offers) ? order.offers : []
+  const explicit = Number(order?.currentOfferVersion) || 0
+  if (explicit > 0) return explicit
+  const active = [...offers].reverse().find((item) => ['sent', 'accepted'].includes(item?.status))
+  if (Number(active?.version) > 0) return Number(active.version)
+  return offers.reduce((max, item) => Math.max(max, Number(item?.version) || 0), 0)
+}
+
 function normalizeOrder(order) {
   if (!order) return null
   const status = normalizeStatus(order.status)
   const items = normalizeLegacyItems(order)
+  const offers = Array.isArray(order.offers) ? order.offers : []
   return {
     ...order,
     status,
     commercialStatus: status,
     reference: order.reference || order.id,
     items,
-    offers: Array.isArray(order.offers) ? order.offers : [],
+    offers,
+    currentOfferVersion: resolveCurrentOfferVersion({ ...order, offers }),
     activity: Array.isArray(order.activity) ? order.activity : order.statusHistory || [],
     paymentStatus: order.paymentStatus || PAYMENT_STATUS.UNPAID,
     productionStatus: order.productionStatus || 'not_started',
@@ -166,24 +178,47 @@ function pushBusinessNotification(order, type, refId, title) {
 }
 
 async function syncCommercialRemote(order) {
-  if (!import.meta.env.VITE_SUPABASE_URL || !order) return
+  if (!import.meta.env.VITE_SUPABASE_URL || !order) return { ok: true, skipped: true }
   const userId = order.userId || getSession()?.userId || AdminAuth.getAdmin()?.userId
-  if (!userId && !order.businessKey?.startsWith('uid:')) return
+  if (!userId && !order.businessKey?.startsWith('uid:')) {
+    return { ok: false, reason: 'auth', error: 'missing user id for remote sync' }
+  }
   const resolvedUserId = order.userId || (order.businessKey?.startsWith('uid:') ? order.businessKey.slice(4) : userId)
-  if (!resolvedUserId) return
+  if (!resolvedUserId) {
+    return { ok: false, reason: 'auth', error: 'missing user id for remote sync' }
+  }
   const row = commercialToRow({ ...order, userId: resolvedUserId }, resolvedUserId)
+  const { id: rowId, ...patch } = row
   try {
     const result = await Promise.race([
-      supabase.from('commercial_orders').upsert(row),
+      // Prefer update+select so RLS “0 rows” is visible; fall back to upsert for new rows.
+      (async () => {
+        const updated = await supabase
+          .from('commercial_orders')
+          .update(patch)
+          .eq('id', rowId)
+          .select('id')
+        if (updated.error) return updated
+        if (Array.isArray(updated.data) && updated.data.length) return updated
+        return supabase.from('commercial_orders').upsert(row).select('id')
+      })(),
       new Promise((resolve) =>
-        setTimeout(() => resolve({ error: { message: 'sync timeout' } }), 8000),
+        setTimeout(() => resolve({ error: { message: 'sync timeout' }, data: null }), 8000),
       ),
     ])
     if (result?.error) {
       console.warn('[CommercialOrderService] supabase sync failed', result.error.message)
+      return { ok: false, reason: 'persist', error: result.error.message }
     }
+    if (!result?.data?.length) {
+      console.warn('[CommercialOrderService] supabase sync wrote 0 rows', rowId)
+      return { ok: false, reason: 'persist', error: 'remote write blocked or missing row' }
+    }
+    return { ok: true }
   } catch (err) {
-    console.warn('[CommercialOrderService] supabase sync failed', err?.message || err)
+    const message = err?.message || String(err)
+    console.warn('[CommercialOrderService] supabase sync failed', message)
+    return { ok: false, reason: 'persist', error: message }
   }
 }
 
@@ -208,35 +243,53 @@ async function fetchCommercialRemote({ userId = null, orderId = null } = {}) {
 }
 
 async function writeOrder(orderId, mutator) {
-  let current = flattenCommercial().find((item) => item.id === orderId)
-  if (!current && import.meta.env.VITE_SUPABASE_URL) {
+  // Always prefer live row when Supabase is configured — local mockDb can be stale/mis-keyed.
+  let current = flattenCommercial().find((item) => item.id === orderId) || null
+  if (import.meta.env.VITE_SUPABASE_URL) {
     const remote = await fetchCommercialRemote({ orderId })
-    current = remote[0]
-    if (current) {
-      updateDb((db) => {
-        const key = current.businessKey || (current.userId ? `uid:${current.userId}` : 'unknown')
-        const list = Array.isArray(db.commercialOrders[key]) ? db.commercialOrders[key] : []
-        if (!list.some((item) => item.id === orderId)) {
-          db.commercialOrders = { ...db.commercialOrders, [key]: [current, ...list] }
-        }
-        return db
-      })
-    }
+    if (remote[0]) current = remote[0]
   }
   if (!current) return { ok: false, reason: 'not-found' }
+
+  const preferredKey = current.businessKey || (current.userId ? `uid:${current.userId}` : 'unknown')
   let updated = null
   updateDb((db) => {
-    const key = current.businessKey || (current.userId ? `uid:${current.userId}` : 'unknown')
-    const list = db.commercialOrders[key] || []
-    db.commercialOrders[key] = list.map((item) => {
-      if (item.id !== orderId) return item
-      updated = mutator({ ...item }, db)
-      return updated
+    const bags = { ...(db.commercialOrders || {}) }
+    let foundKey = null
+    Object.entries(bags).forEach(([key, list]) => {
+      if (foundKey || !Array.isArray(list)) return
+      if (list.some((item) => item.id === orderId)) foundKey = key
     })
+    const key = foundKey || preferredKey
+    const list = Array.isArray(bags[key]) ? bags[key] : []
+    const base = list.find((item) => item.id === orderId) || current
+    const nextList = list.some((item) => item.id === orderId)
+      ? list.map((item) => {
+        if (item.id !== orderId) return item
+        updated = mutator({ ...current, ...item, ...current }, db)
+        return updated
+      })
+      : [mutator({ ...current }, db), ...list]
+    if (!updated) updated = nextList.find((item) => item?.id === orderId) || null
+    bags[key] = nextList.filter(Boolean)
+    // Drop duplicates of this id under other keys so later writes hit the same bag.
+    Object.keys(bags).forEach((otherKey) => {
+      if (otherKey === key || !Array.isArray(bags[otherKey])) return
+      bags[otherKey] = bags[otherKey].filter((item) => item.id !== orderId)
+    })
+    db.commercialOrders = bags
     return db
   })
   if (updated) {
-    await syncCommercialRemote(updated)
+    const sync = await syncCommercialRemote(updated)
+    if (import.meta.env.VITE_SUPABASE_URL && !sync.ok) {
+      return {
+        ok: false,
+        reason: sync.reason || 'persist',
+        message: sync.error || 'remote sync failed',
+        order: normalizeOrder(updated),
+      }
+    }
     return { ok: true, order: normalizeOrder(updated) }
   }
   return { ok: false, reason: 'not-found' }
@@ -262,8 +315,22 @@ function appendActivity(order, { actor, role, action, detail, status }) {
 }
 
 function requireBusinessOwner(order) {
-  const key = businessKeyFromSession(getSession())
-  if (!key || key !== order.businessKey) return { ok: false, reason: 'forbidden' }
+  const session = getSession()
+  if (!session) return { ok: false, reason: 'forbidden' }
+  const accountType = session.accountType || getAccountType() || ''
+  const email = String(session.email || '').toLowerCase()
+  const orderEmail = String(order.businessEmail || order.contactEmail || '').toLowerCase()
+  const uidKey = session.userId ? `uid:${session.userId}` : null
+  const emailKey = email ? `b2b:${email}` : null
+  const ownsByUser =
+    (uidKey && (order.businessKey === uidKey || order.userId === session.userId)) ||
+    (emailKey && order.businessKey === emailKey) ||
+    (email && orderEmail && email === orderEmail)
+  if (!ownsByUser) return { ok: false, reason: 'forbidden' }
+  // Ownership match is enough; account-type flag can briefly drift after SQL/profile refresh.
+  if (accountType && accountType !== 'b2b' && !(session.userId && order.userId === session.userId)) {
+    return { ok: false, reason: 'forbidden' }
+  }
   return { ok: true }
 }
 
@@ -309,14 +376,17 @@ function validateItems(items) {
 
 function currentOffer(order) {
   const offers = order.offers || []
-  return offers.find((item) => item.version === order.currentOfferVersion) || offers[offers.length - 1] || null
+  const version = resolveCurrentOfferVersion(order)
+  return offers.find((item) => item.version === version) || offers[offers.length - 1] || null
 }
 
 function buildOffer(order, payload = {}) {
   const lines = (payload.lines || order.items || []).map((line) => {
     const source = (order.items || []).find((item) => item.productId === line.productId && item.sizeId === line.sizeId) || line
     const units = Math.floor(Number(line.units ?? source.units) || 0)
-    const unitCents = Math.floor(Number(line.unitCents) || 0)
+    const unitCents = Math.floor(
+      Number(line.unitCents) || Number(source.unitCents) || Number(source.estimate?.unitCents) || 0,
+    )
     const quantityDiscountPercent = 0
     const discountedUnitCents = unitCents
     const unitCostCents = demoUnitCostCents(line.productId, line.sizeId)
@@ -423,10 +493,12 @@ function invoiceRecord(order, paymentStatus) {
   }
 }
 
-async function inventorySnapshot(items) {
+const COMMERCIAL_STOCK_LOCATION = 'ps'
+
+async function inventorySnapshot(items, location = COMMERCIAL_STOCK_LOCATION) {
   const lines = []
   for (const item of items) {
-    const stock = await InventoryService.getStock(item.productId, item.sizeId)
+    const stock = await InventoryService.getStock(item.productId, item.sizeId, location)
     const available = Math.max(0, Number(stock) || 0)
     const shortage = Math.max(0, item.units - available)
     lines.push({
@@ -436,6 +508,7 @@ async function inventorySnapshot(items) {
       available,
       shortage,
       productionNeeded: shortage,
+      location,
     })
   }
   const shortageUnits = lines.reduce((sum, line) => sum + line.shortage, 0)
@@ -555,9 +628,13 @@ export const CommercialOrderService = {
   },
 
   getCartonCapacities() {
+    const overrides = getDb().b2bCartonCapacities || {}
     return WHOLESALE_PRODUCTS.map((product) => ({
       productId: product.id,
-      capacities: { ...(productRule(product.id)?.unitsPerCarton || {}) },
+      capacities: {
+        ...(productRule(product.id)?.unitsPerCarton || {}),
+        ...(overrides[product.id] || {}),
+      },
     }))
   },
 
@@ -579,7 +656,54 @@ export const CommercialOrderService = {
       }
       return db
     })
+    if (import.meta.env.VITE_SUPABASE_URL) {
+      const { data, error: readError } = await supabase
+        .from('platform_settings')
+        .select('store')
+        .eq('id', 'default')
+        .maybeSingle()
+      if (readError) {
+        return { ok: false, reason: 'persist', message: readError.message }
+      }
+      const store = { ...(data?.store || {}) }
+      store.b2bCartonCapacities = {
+        ...(store.b2bCartonCapacities || {}),
+        [productId]: next,
+      }
+      const { error } = await supabase
+        .from('platform_settings')
+        .upsert({
+          id: 'default',
+          store,
+          updated_at: new Date().toISOString(),
+          updated_by: AdminAuth.getAdmin()?.userId || null,
+        })
+      if (error) return { ok: false, reason: 'persist', message: error.message }
+    }
     return { ok: true, productId, capacities: next }
+  },
+
+  /** Invoices derived from commercial_orders.payment (live) or mockDb cache. */
+  async listInvoicesForBusiness(businessKey) {
+    if (import.meta.env.VITE_SUPABASE_URL) {
+      const orders = await this.listAll()
+      return orders
+        .filter((o) => {
+          if (!o.invoiceId && !o.invoice && !o.payment?.invoice) return false
+          if (!businessKey) return true
+          return (
+            o.businessKey === businessKey ||
+            (businessKey.startsWith('uid:') && o.userId === businessKey.slice(4)) ||
+            (businessKey.startsWith('b2b:') &&
+              String(o.businessEmail || '').toLowerCase() === businessKey.slice(4))
+          )
+        })
+        .map((o) => o.invoice || o.payment?.invoice || { id: o.invoiceId, commercialOrderId: o.id })
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+    }
+    const map = getDb().businessInvoices || {}
+    if (businessKey) return Array.isArray(map[businessKey]) ? map[businessKey] : []
+    return Object.values(map).flatMap((v) => (Array.isArray(v) ? v : []))
   },
 
   getPackagingOptions() {
@@ -689,13 +813,17 @@ export const CommercialOrderService = {
 
   async create(payload, { idempotencyKey } = {}) {
     const session = getSession()
-    const businessKey = businessKeyFromSession(session)
+    const businessKey = session?.userId
+      ? `uid:${session.userId}`
+      : businessKeyFromSession(session)
     if (!businessKey) return { ok: false, reason: 'auth' }
 
     if (idempotencyKey) {
-      const existing = (getDb().commercialOrders?.[businessKey] || []).find(
-        (order) => order.idempotencyKey === idempotencyKey,
-      )
+      const existing =
+        flattenCommercial().find((order) => order.idempotencyKey === idempotencyKey) ||
+        (getDb().commercialOrders?.[businessKey] || []).find(
+          (order) => order.idempotencyKey === idempotencyKey,
+        )
       if (existing) return { ok: true, duplicate: true, order: normalizeOrder(existing) }
     }
 
@@ -773,10 +901,10 @@ export const CommercialOrderService = {
       order.businessKey = `uid:${session.userId}`
     }
 
+    const localKey = order.businessKey || businessKey
     updateDb((db) => {
-      const key = order.businessKey || businessKey
-      const list = Array.isArray(db.commercialOrders[key]) ? db.commercialOrders[key] : []
-      db.commercialOrders = { ...db.commercialOrders, [key]: [order, ...list].slice(0, 80) }
+      const list = Array.isArray(db.commercialOrders[localKey]) ? db.commercialOrders[localKey] : []
+      db.commercialOrders = { ...db.commercialOrders, [localKey]: [order, ...list].slice(0, 80) }
       pushAdminNote(db, {
         type: 'b2b-request',
         refId: order.id,
@@ -787,7 +915,22 @@ export const CommercialOrderService = {
       return db
     })
 
-    await syncCommercialRemote(order)
+    const sync = await syncCommercialRemote(order)
+    if (import.meta.env.VITE_SUPABASE_URL && !sync.ok) {
+      updateDb((db) => {
+        const list = Array.isArray(db.commercialOrders[localKey]) ? db.commercialOrders[localKey] : []
+        db.commercialOrders = {
+          ...db.commercialOrders,
+          [localKey]: list.filter((item) => item.id !== order.id),
+        }
+        return db
+      })
+      return {
+        ok: false,
+        reason: sync.reason || 'persist',
+        message: sync.error || 'remote sync failed',
+      }
+    }
 
     return { ok: true, order: normalizeOrder(order) }
   },
@@ -910,14 +1053,31 @@ export const CommercialOrderService = {
       versions: [{ version: 1, offerVersion: offer.version, createdAt: Date.now() }],
       simulated: true,
       note: 'Demonstration agreement. Electronic approval is not a certified legal signature.',
+      requestMeta: {
+        ...(order.requestMeta || {}),
+        ...(order.deliveryAddress ? { deliveryAddress: order.deliveryAddress } : {}),
+        ...(order.phone ? { phone: order.phone } : {}),
+        ...(order.vatId ? { vatId: order.vatId } : {}),
+        currentOfferVersion: offer.version,
+      },
     }
     const result = await writeOrder(orderId, (item, db) => {
-      const offers = (item.offers || []).map((row) =>
-        row.version === offer.version ? { ...row, status: 'accepted', acceptedAt: Date.now() } : row,
+      const sourceOffers = (item.offers || []).length ? item.offers : (order.offers || [])
+      const offers = sourceOffers.map((row) =>
+        Number(row.version) === Number(offer.version)
+          ? { ...row, status: 'accepted', acceptedAt: Date.now() }
+          : row,
       )
       db.commercialAgreements = { ...(db.commercialAgreements || {}), [agreement.id]: agreement }
       return appendActivity(
-        { ...item, offers, agreement, commercialStatus: COMMERCIAL_STATUS.AWAITING_CONFIRMATION },
+        {
+          ...item,
+          offers,
+          agreement,
+          currentOfferVersion: offer.version,
+          requestMeta: agreement.requestMeta,
+          commercialStatus: COMMERCIAL_STATUS.AWAITING_CONFIRMATION,
+        },
         {
           actor: getSession()?.email,
           role: 'business',
@@ -1402,8 +1562,39 @@ export const CommercialOrderService = {
         sizeId: line.sizeId,
         qty: line.requested,
       }))
-    const reserved = await InventoryService.reserve(lines)
-    if (!reserved.ok) return { ok: false, reason: 'inventory', issues: reserved.issues }
+    const reserved = await InventoryService.reserve(lines, {
+      location: COMMERCIAL_STOCK_LOCATION,
+      refId: `b2b-${orderId}`,
+    })
+    if (!reserved.ok) {
+      // Race / stale read: treat insufficient PS stock like a production gap, not a hard failure.
+      const shortageWrite = await writeOrder(orderId, (item) =>
+        appendActivity(
+          {
+            ...item,
+            inventoryAllocation: {
+              status: 'awaiting-production',
+              allocatedAt: null,
+              lines: [],
+              shortages: lines.map((line) => ({ ...line, shortage: line.qty, available: 0 })),
+              snapshot,
+              reserveError: reserved.issues?.[0]?.message || 'insufficient stock',
+            },
+            productionStatus: 'needs_production',
+          },
+          {
+            actor: gate.actor,
+            role: 'admin',
+            action: 'inventory_shortage_found',
+            detail: reserved.issues?.[0]?.message || 'Reserve failed; production required.',
+            status: COMMERCIAL_STATUS.IN_PRODUCTION,
+          },
+        ),
+      )
+      return shortageWrite.ok
+        ? { ok: true, needsProduction: true, order: await this.getById(orderId) }
+        : { ok: false, reason: 'inventory', issues: reserved.issues }
+    }
     return await writeOrder(orderId, (item) =>
       appendActivity(
         {
@@ -1415,7 +1606,7 @@ export const CommercialOrderService = {
           actor: gate.actor,
           role: 'admin',
           action: 'inventory_allocated',
-          detail: `${lines.length} lines`,
+          detail: `${lines.length} lines @ ${COMMERCIAL_STOCK_LOCATION}`,
           status: COMMERCIAL_STATUS.IN_PRODUCTION,
         },
       ),
@@ -1486,11 +1677,14 @@ export const CommercialOrderService = {
     const shortages = order.inventoryAllocation?.shortages || []
     if (!shortages.length) return this.adminAllocateInventory(orderId)
     if (order.production?.completedAt) return this.adminAllocateInventory(orderId)
-    await InventoryService.addStock(shortages.map((line) => ({
-      productId: line.productId,
-      sizeId: line.sizeId,
-      qty: line.shortage,
-    })))
+    await InventoryService.addStock(
+      shortages.map((line) => ({
+        productId: line.productId,
+        sizeId: line.sizeId,
+        qty: line.shortage || line.qty || 0,
+      })),
+      { location: COMMERCIAL_STOCK_LOCATION },
+    )
     await writeOrder(orderId, (item) => appendActivity(
       {
         ...item,
@@ -1627,8 +1821,10 @@ export const CommercialOrderService = {
       pickupDate: payload.pickupDate || '',
       trackingNumber: '',
       assignedAt: Date.now(),
-      carrierContact: { channel: 'whatsapp', status: 'to_contact' },
-      events: [{ at: Date.now(), action: 'ready_for_pickup', note: 'Shipment handoff to external carrier is coordinated by WhatsApp.' }],
+      assignedPartnerId: payload.partnerId || LOGISTICS_SUPPLIER.id,
+      supplierId: payload.partnerId || LOGISTICS_SUPPLIER.id,
+      carrierContact: { channel: 'portal', status: 'assigned' },
+      events: [{ at: Date.now(), action: 'ready_for_pickup', note: 'Shipment handed to supplier logistics portal.' }],
       proofOfDelivery: null,
     }
     const result = await writeOrder(orderId, (item, db) => {
@@ -1639,7 +1835,7 @@ export const CommercialOrderService = {
           actor: gate.actor,
           role: 'admin',
           action: 'shipment_prepared',
-          detail: 'Shipment record prepared for external WhatsApp handoff.',
+          detail: 'Order sent to supplier. Remaining shipment steps continue in the logistics portal.',
           status: COMMERCIAL_STATUS.READY_FOR_PICKUP,
         },
       )
@@ -1648,59 +1844,9 @@ export const CommercialOrderService = {
     return result
   },
 
-  async adminUpdateShipment(orderId, nextStatus, payload = {}) {
-    const gate = requireAdmin()
-    if (!gate.ok) return gate
-    const order = await this.getById(orderId)
-    if (!order?.shipment?.assignedAt) return { ok: false, reason: 'shipment-required' }
-    const transitions = {
-      ready_for_pickup: COMMERCIAL_STATUS.COLLECTED,
-      collected: COMMERCIAL_STATUS.EXPORT_PREPARATION,
-      export_preparation: COMMERCIAL_STATUS.IN_TRANSIT,
-      in_transit: COMMERCIAL_STATUS.CUSTOMS,
-      customs_clearance: COMMERCIAL_STATUS.ARRIVED_DE,
-      arrived_in_germany: COMMERCIAL_STATUS.OUT_FOR_DELIVERY,
-      out_for_delivery: COMMERCIAL_STATUS.DELIVERED,
-    }
-    const expected = transitions[order.status]
-    if (!expected || nextStatus !== expected) return { ok: false, reason: 'invalid-status' }
-    if (nextStatus === COMMERCIAL_STATUS.DELIVERED && !String(payload.proof || '').trim()) {
-      return { ok: false, reason: 'proof-required' }
-    }
-    const now = Date.now()
-    const shipment = {
-      ...order.shipment,
-      status: nextStatus,
-      trackingNumber: String(payload.trackingNumber || order.shipment.trackingNumber || '').trim(),
-      pickupDate: payload.pickupDate || order.shipment.pickupDate || '',
-      proofOfDelivery: nextStatus === COMMERCIAL_STATUS.DELIVERED
-        ? { text: String(payload.proof).trim(), at: now }
-        : order.shipment.proofOfDelivery,
-      events: [...(order.shipment.events || []), {
-        at: now,
-        action: nextStatus,
-        note: String(payload.note || '').trim(),
-        trackingNumber: String(payload.trackingNumber || order.shipment.trackingNumber || '').trim(),
-      }],
-    }
-    const result = await writeOrder(orderId, (item, db) => {
-      db.commercialShipments = { ...(db.commercialShipments || {}), [shipment.id]: shipment }
-      return appendActivity(
-        { ...item, shipment, shipmentStatus: nextStatus },
-        {
-          actor: gate.actor,
-          role: 'admin',
-          action: 'shipment_status_updated',
-          detail: nextStatus + (payload.note ? ': ' + payload.note : ''),
-          status: nextStatus,
-        },
-      )
-    })
-    if (result.ok) {
-      pushBusinessNotification(order, 'shipment-update-' + nextStatus, orderId + ':' + nextStatus, 'Shipment status updated: ' + nextStatus)
-      pushAdminNoteForOrder(order, 'shipment-update', orderId + ':' + nextStatus, 'Shipment status updated: ' + nextStatus)
-    }
-    return result
+  /** Kept for compatibility; shipment progression after assign is owned by the supplier portal. */
+  async adminUpdateShipment() {
+    return { ok: false, reason: 'supplier-owned' }
   },
 
   async adminResolveDeliveryIssue(orderId, resolution) {
@@ -1736,21 +1882,25 @@ export const CommercialOrderService = {
       const status = order.paymentStatus === PAYMENT_STATUS.SIMULATED_PAID ? 'paid-demo' : 'due-demo'
       const refreshed = await writeOrder(orderId, (item, db) => {
         const list = db.businessInvoices[item.businessKey] || []
+        const nextInvoice = {
+          ...(item.invoice || item.payment?.invoice || {}),
+          id: item.invoiceId,
+          totalCents: item.agreement.totalCents,
+          totalLabel: centsToEuroLabel(item.agreement.totalCents),
+          status,
+          paymentTerms: item.agreement.paymentTerms || item.invoice?.paymentTerms,
+        }
         db.businessInvoices = {
           ...db.businessInvoices,
-          [item.businessKey]: list.map((invoice) => (
-            invoice.id === item.invoiceId
-              ? {
-                  ...invoice,
-                  totalCents: item.agreement.totalCents,
-                  totalLabel: centsToEuroLabel(item.agreement.totalCents),
-                  status,
-                  paymentTerms: item.agreement.paymentTerms || invoice.paymentTerms,
-                }
-              : invoice
-          )),
+          [item.businessKey]: list.map((invoice) =>
+            invoice.id === item.invoiceId ? { ...invoice, ...nextInvoice } : invoice,
+          ),
         }
-        return item
+        return {
+          ...item,
+          invoice: nextInvoice,
+          payment: { ...(item.payment || {}), invoiceId: item.invoiceId, invoice: nextInvoice, status: item.paymentStatus },
+        }
       })
       return { ok: true, duplicate: true, order: refreshed.order || order }
     }
@@ -1758,9 +1908,88 @@ export const CommercialOrderService = {
     return await writeOrder(orderId, (item, db) => {
       const list = db.businessInvoices[item.businessKey] || []
       db.businessInvoices = { ...db.businessInvoices, [item.businessKey]: [invoice, ...list] }
+      const payment = {
+        ...(item.payment || {}),
+        status: item.paymentStatus || item.payment?.status || PAYMENT_STATUS.UNPAID,
+        invoiceId: invoice.id,
+        invoice,
+      }
       return appendActivity(
-        { ...item, invoiceId: invoice.id },
+        { ...item, invoiceId: invoice.id, invoice, payment },
         { actor: gate.actor, role: 'admin', action: 'invoice_issued', detail: invoice.id },
+      )
+    })
+  },
+
+  async adminAttachContract(orderId, contract) {
+    const gate = requireAdmin()
+    if (!gate.ok) return gate
+    return writeOrder(orderId, (item) =>
+      appendActivity(
+        {
+          ...item,
+          agreement: {
+            ...(item.agreement || {}),
+            id: contract.id,
+            contractStatus: contract.status || 'entwurf',
+            terms: contract.terms,
+            createdAt: contract.createdAt || Date.now(),
+            updatedAt: Date.now(),
+            totalCents: contract.totalCents ?? item.totalCents,
+            totalLabel: contract.totalLabel,
+            confirmedByAdmin: Boolean(item.confirmedByAdmin),
+          },
+        },
+        { actor: gate.actor, role: 'admin', action: 'contract_created', detail: contract.id },
+      ),
+    )
+  },
+
+  async adminSetContractStatus(orderId, status) {
+    const gate = requireAdmin()
+    if (!gate.ok) return gate
+    return writeOrder(orderId, (item) =>
+      appendActivity(
+        {
+          ...item,
+          agreement: {
+            ...(item.agreement || {}),
+            contractStatus: status,
+            status: item.agreement?.status || status,
+            updatedAt: Date.now(),
+            acceptedAt: status === 'akzeptiert' ? Date.now() : item.agreement?.acceptedAt || null,
+            confirmedByAdmin: Boolean(item.confirmedByAdmin),
+          },
+        },
+        { actor: gate.actor, role: 'admin', action: 'contract_status', detail: status },
+      ),
+    )
+  },
+
+  async adminMarkInvoicePaid(orderId, invoice) {
+    const gate = requireAdmin()
+    if (!gate.ok) return gate
+    return writeOrder(orderId, (item, db) => {
+      const nextInvoice = { ...(item.invoice || item.payment?.invoice || {}), ...invoice, status: 'bezahlt', paidAt: Date.now() }
+      const list = db.businessInvoices[item.businessKey] || []
+      db.businessInvoices = {
+        ...db.businessInvoices,
+        [item.businessKey]: list.map((inv) => (inv.id === nextInvoice.id ? nextInvoice : inv)),
+      }
+      return appendActivity(
+        {
+          ...item,
+          invoice: nextInvoice,
+          invoiceId: nextInvoice.id,
+          paymentStatus: PAYMENT_STATUS.SIMULATED_PAID,
+          payment: {
+            ...(item.payment || {}),
+            status: PAYMENT_STATUS.SIMULATED_PAID,
+            invoiceId: nextInvoice.id,
+            invoice: nextInvoice,
+          },
+        },
+        { actor: gate.actor, role: 'admin', action: 'invoice_paid', detail: nextInvoice.id },
       )
     })
   },

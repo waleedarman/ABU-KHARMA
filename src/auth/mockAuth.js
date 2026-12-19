@@ -8,13 +8,22 @@ import { withTimeout } from '../lib/async'
 
 const ACCOUNT_TYPE_KEY = 'abu-kharma-account-type'
 
+function emailExistsError() {
+  const err = new Error('EMAIL_EXISTS')
+  err.code = 'EMAIL_EXISTS'
+  return err
+}
+
 function mapAuthError(error) {
   const message = String(error?.message || '')
   const status = error?.status
-  if (/already registered|already been registered|User already registered/i.test(message)) {
-    const err = new Error('EMAIL_EXISTS')
-    err.code = 'EMAIL_EXISTS'
-    return err
+  const code = String(error?.code || '')
+  if (
+    /already registered|already been registered|User already registered|email_exists|user_already_exists/i.test(
+      `${message} ${code}`,
+    )
+  ) {
+    return emailExistsError()
   }
   if (/Invalid login credentials|invalid_credentials/i.test(message) || status === 400) {
     const err = new Error('INVALID_CREDENTIALS')
@@ -29,6 +38,14 @@ function mapAuthError(error) {
   const err = new Error(message || 'AUTH_ERROR')
   err.code = error?.code || 'AUTH_ERROR'
   return err
+}
+
+/** Supabase often returns a fake success for existing emails (empty identities, no session). */
+function isDuplicateSignupResponse(data) {
+  const user = data?.user
+  if (!user) return false
+  if (Array.isArray(user.identities) && user.identities.length === 0) return true
+  return false
 }
 
 function profileToUser(profile, session) {
@@ -144,6 +161,31 @@ export function getCurrentUser() {
   return profileToUser(cachedProfile, cachedSession)
 }
 
+export async function updateCustomerProfile(patch = {}) {
+  await ensureInit()
+  const session = cachedSession
+  if (!session?.user?.id) return { ok: false, reason: 'auth' }
+  if ((cachedProfile?.account_type || getAccountType()) !== 'b2c') return { ok: false, reason: 'auth' }
+
+  const update = {}
+  if (patch.firstName !== undefined) update.first_name = String(patch.firstName ?? '').trim()
+  if (patch.lastName !== undefined) update.last_name = String(patch.lastName ?? '').trim()
+  if (patch.phone !== undefined) update.phone = String(patch.phone ?? '').trim()
+  if (!Object.keys(update).length) return { ok: false, reason: 'empty' }
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .update(update)
+    .eq('id', session.user.id)
+    .select('*')
+    .single()
+
+  if (error) return { ok: false, reason: error.message }
+  cachedProfile = data
+  window.dispatchEvent(new Event('abu-kharma-auth-change'))
+  return { ok: true, user: getCurrentUser() }
+}
+
 export async function updateBusinessProfile(patch = {}) {
   await ensureInit()
   const session = cachedSession
@@ -181,6 +223,7 @@ export async function updateBusinessProfile(patch = {}) {
 
   if (error) return { ok: false, reason: error.message }
   cachedProfile = data
+  window.dispatchEvent(new Event('abu-kharma-auth-change'))
   return { ok: true, user: getCurrentUser() }
 }
 
@@ -196,6 +239,34 @@ export function isB2CLoggedIn() {
 export function isB2BLoggedIn() {
   const session = getSession()
   return Boolean(session && session.accountType === 'b2b')
+}
+
+/** Node journey scripts only — never call from UI. Requires AK_TEST_MODE=1. */
+export function __setTestSessionForScripts({
+  email,
+  accountType = 'b2c',
+  userId = '00000000-0000-4000-8000-000000000001',
+  profile = {},
+} = {}) {
+  if (typeof process === 'undefined' || process.env?.AK_TEST_MODE !== '1') {
+    throw new Error('__setTestSessionForScripts requires AK_TEST_MODE=1')
+  }
+  cachedSession = {
+    user: {
+      id: userId,
+      email: String(email || '').trim().toLowerCase(),
+      created_at: new Date().toISOString(),
+      last_sign_in_at: new Date().toISOString(),
+    },
+  }
+  cachedProfile = {
+    id: userId,
+    email: cachedSession.user.email,
+    account_type: accountType,
+    ...profile,
+  }
+  setAccountType(accountType)
+  return getSession()
 }
 
 export async function signOut() {
@@ -230,10 +301,12 @@ export const mockAuth = {
   async signUpB2C(payload) {
     await ensureInit()
     const email = String(payload.email || '').trim()
+    const origin = typeof window !== 'undefined' ? window.location.origin : ''
     const { data, error } = await supabase.auth.signUp({
       email,
       password: String(payload.password || ''),
       options: {
+        emailRedirectTo: origin ? `${origin}/anmelden` : undefined,
         data: {
           account_type: 'b2c',
           first_name: payload.firstName || '',
@@ -243,44 +316,52 @@ export const mockAuth = {
       },
     })
     if (error) throw mapAuthError(error)
+    // Existing email: Supabase returns a user shell with zero identities (anti-enumeration).
+    if (isDuplicateSignupResponse(data)) throw emailExistsError()
+
     if (data.session) {
       cachedSession = data.session
       cachedProfile = await fetchProfile(data.user.id)
-    } else {
-      // Email confirmation may be required — try immediate password sign-in when disabled
-      try {
-        const signed = await this.signIn({ email, password: payload.password })
-        setAccountType('b2c')
-        return { user: signed.user, next: '/unsere-geschichte' }
-      } catch {
-        setAccountType('b2c')
+      setAccountType('b2c')
+      return {
+        user: {
+          email,
+          accountType: 'b2c',
+          remember: true,
+          signedInAt: Date.now(),
+          userId: data.user?.id,
+        },
+        next: '/unsere-geschichte',
+      }
+    }
+
+    // Fresh signup without session (e.g. confirm-email still on) — try immediate login.
+    try {
+      const signed = await this.signIn({ email, password: payload.password })
+      setAccountType('b2c')
+      return { user: signed.user, next: '/unsere-geschichte' }
+    } catch (signInErr) {
+      if (signInErr?.code === 'EMAIL_NOT_CONFIRMED') {
         return {
           user: { email, accountType: 'b2c', remember: true, signedInAt: Date.now() },
-          next: '/unsere-geschichte',
+          next: '/anmelden',
           needsEmailConfirmation: true,
         }
       }
-    }
-    setAccountType('b2c')
-    return {
-      user: {
-        email,
-        accountType: 'b2c',
-        remember: true,
-        signedInAt: Date.now(),
-        userId: data.user?.id,
-      },
-      next: '/unsere-geschichte',
+      if (signInErr?.code === 'INVALID_CREDENTIALS') throw emailExistsError()
+      throw signInErr
     }
   },
 
   async signUpB2B(payload) {
     await ensureInit()
     const email = String(payload.email || '').trim()
+    const origin = typeof window !== 'undefined' ? window.location.origin : ''
     const { data, error } = await supabase.auth.signUp({
       email,
       password: String(payload.password || ''),
       options: {
+        emailRedirectTo: origin ? `${origin}/anmelden` : undefined,
         data: {
           account_type: 'b2b',
           company_name: payload.companyName || '',
@@ -298,33 +379,38 @@ export const mockAuth = {
       },
     })
     if (error) throw mapAuthError(error)
+    if (isDuplicateSignupResponse(data)) throw emailExistsError()
+
     if (data.session) {
       cachedSession = data.session
       cachedProfile = await fetchProfile(data.user.id)
-    } else {
-      try {
-        const signed = await this.signIn({ email, password: payload.password })
-        setAccountType('b2b')
-        return { user: signed.user, next: '/unternehmen' }
-      } catch {
-        setAccountType('b2b')
+      setAccountType('b2b')
+      return {
+        user: {
+          email,
+          accountType: 'b2b',
+          remember: true,
+          signedInAt: Date.now(),
+          userId: data.user?.id,
+        },
+        next: '/unternehmen',
+      }
+    }
+
+    try {
+      const signed = await this.signIn({ email, password: payload.password })
+      setAccountType('b2b')
+      return { user: signed.user, next: '/unternehmen' }
+    } catch (signInErr) {
+      if (signInErr?.code === 'EMAIL_NOT_CONFIRMED') {
         return {
           user: { email, accountType: 'b2b', remember: true, signedInAt: Date.now() },
-          next: '/unternehmen',
+          next: '/anmelden',
           needsEmailConfirmation: true,
         }
       }
-    }
-    setAccountType('b2b')
-    return {
-      user: {
-        email,
-        accountType: 'b2b',
-        remember: true,
-        signedInAt: Date.now(),
-        userId: data.user?.id,
-      },
-      next: '/unternehmen',
+      if (signInErr?.code === 'INVALID_CREDENTIALS') throw emailExistsError()
+      throw signInErr
     }
   },
 
@@ -337,12 +423,23 @@ export const mockAuth = {
     } catch {
       // ignore
     }
-    return { ok: true }
+    return { ok: true, redirectTo }
   },
 
   async resetPassword({ password }) {
+    await ensureInit()
+    if (!cachedSession?.user) {
+      const { data } = await supabase.auth.getSession()
+      cachedSession = data.session || null
+    }
+    if (!cachedSession?.user) {
+      const err = new Error('INVALID_RESET_TOKEN')
+      err.code = 'INVALID_RESET_TOKEN'
+      throw err
+    }
     const { error } = await supabase.auth.updateUser({ password: String(password || '') })
     if (error) throw mapAuthError(error)
+    await refreshCache()
     return { ok: true }
   },
 
@@ -354,10 +451,23 @@ export const mockAuth = {
     }
   },
 
-  async signInWithGoogle() {
+  /** True when recovery/magic-link session is present for password update. */
+  async hasRecoverySession() {
+    await ensureInit()
+    if (cachedSession?.user) return true
+    const { data } = await supabase.auth.getSession()
+    cachedSession = data.session || null
+    return Boolean(cachedSession?.user)
+  },
+
+  async signInWithGoogle({ nextPath = '' } = {}) {
+    const origin = window.location.origin
+    const redirectTo = nextPath
+      ? `${origin}/anmelden?oauth=1&next=${encodeURIComponent(nextPath)}`
+      : `${origin}/anmelden?oauth=1`
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.origin },
+      options: { redirectTo },
     })
     if (error) {
       const err = new Error('GOOGLE_NOT_CONFIGURED')
@@ -371,4 +481,17 @@ export const mockAuth = {
 export async function waitForAuthReady() {
   await ensureInit()
   return getSession()
+}
+
+/** Re-fetch profiles row into cache (e.g. after SQL/admin edits or stale session). */
+export async function refreshProfile() {
+  await ensureInit()
+  if (!cachedSession?.user?.id) {
+    cachedProfile = null
+    return null
+  }
+  cachedProfile = await fetchProfile(cachedSession.user.id)
+  if (cachedProfile?.account_type) setAccountType(cachedProfile.account_type)
+  window.dispatchEvent(new Event('abu-kharma-auth-change'))
+  return getCurrentUser()
 }

@@ -34,32 +34,56 @@ function WelcomeGameApp() {
   useEffect(() => {
     if (!ready || !loggedIn) return undefined
     let alive = true
-    GameService.isEligibleToPlay().then(async (check) => {
-      if (!alive) return
-      setEligibility(check)
-      const state = await GameService.getState()
-      if (!alive) return
-      if (state?.completed) {
-        const savedDiscount = Number(state.discountPercent) || 0
-        const oldSavedReward = !state.rewardStatus && savedDiscount > 0
-        setResult({ score: state.score, discountPercent: savedDiscount, highestCompletedLevel: state.highestCompletedLevel || (savedDiscount >= 15 ? 3 : savedDiscount >= 10 ? 2 : savedDiscount >= 5 ? 1 : 0), verified: state.rewardStatus === 'validated' || oldSavedReward })
-        setScreen('results')
-      } else if (check.ok) {
-        clearGameForceStart()
-        if (autoStartRef.current) {
-          autoStartRef.current = false
-          audio.unlock()
-          setScreen('playing')
-          navigate('/willkommensspiel', { replace: true })
-        } else setScreen('welcome')
-      } else {
-        setScreen('unavailable')
-      }
-    })
+    GameService.isEligibleToPlay()
+      .then(async (check) => {
+        if (!alive) return
+        setEligibility(check)
+        const state = await GameService.getState()
+        if (!alive) return
+        if (state?.completed) {
+          // Already played — skip separate results page and go shop.
+          navigate('/shop', { replace: true })
+          return
+        } else if (check.ok) {
+          clearGameForceStart()
+          if (autoStartRef.current) {
+            autoStartRef.current = false
+            audio.unlock()
+            if (activeTheme === 'christmas') audio.playChristmasMode?.()
+            setScreen('playing')
+            navigate('/willkommensspiel', { replace: true })
+          } else {
+            setScreen('welcome')
+          }
+        } else {
+          setScreen('unavailable')
+        }
+      })
+      .catch((err) => {
+        console.warn('[WelcomeGame] eligibility failed', err)
+        if (alive) setScreen('unavailable')
+      })
     return () => {
       alive = false
     }
-  }, [audio, navigate, ready, loggedIn])
+  }, [activeTheme, audio, navigate, ready, loggedIn])
+
+  useEffect(() => {
+    if (activeTheme !== 'christmas') {
+      audio.stopChristmasMusic?.()
+      return undefined
+    }
+    if (screen !== 'welcome' && screen !== 'playing' && screen !== 'results') {
+      audio.stopChristmasMusic?.()
+      return undefined
+    }
+    audio.unlock()
+    if (screen === 'welcome') audio.playChristmasMode?.()
+    else audio.startChristmasMusic?.()
+    return () => {
+      if (screen !== 'playing' && screen !== 'results') audio.stopChristmasMusic?.()
+    }
+  }, [screen, activeTheme, audio])
 
   const handleComplete = useCallback(
     async ({ score, levelScores }) => {
@@ -87,18 +111,19 @@ function WelcomeGameApp() {
     [navigate],
   )
 
+  const beginGame = () => {
+    audio.unlock()
+    if (activeTheme === 'christmas') audio.playChristmasMode?.()
+    setScreen('playing')
+  }
+
   if (!ready) {
     return <main className="ak-wg-shell" aria-busy="true" />
   }
 
   if (!loggedIn) {
-    AuthService.setPendingIntent({ next: '/willkommensspiel', welcomeGameEligible: true })
-    return <Navigate to="/anmelden" replace state={{ next: '/willkommensspiel' }} />
-  }
-
-  const beginGame = () => {
-    audio.unlock()
-    setScreen('playing')
+    AuthService.setPendingIntent({ next: '/willkommensspiel?start=1', welcomeGameEligible: true })
+    return <Navigate to="/anmelden" replace state={{ next: '/willkommensspiel?start=1' }} />
   }
 
   if (eligibility && !eligibility.ok && eligibility.reason === 'already-purchased') {
@@ -123,8 +148,14 @@ function WelcomeGameApp() {
       </main>
     )
   }
-  if (screen === 'playing') return <GameScreen audio={audio} onComplete={handleComplete} />
-  if (screen === 'results') return <ResultsScreen {...result} />
+  if (screen === 'playing' || screen === 'results') {
+    return (
+      <>
+        <GameScreen audio={audio} onComplete={handleComplete} />
+        {screen === 'results' ? <ResultsScreen {...result} /> : null}
+      </>
+    )
+  }
   if (screen === 'unavailable') {
     return (
       <main className="ak-wg-shell" style={{ padding: 48, textAlign: 'center' }}>

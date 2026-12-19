@@ -1,7 +1,7 @@
 .ak-logistics {
-  width: min(1080px, calc(100% - 40px));
+  width: min(1120px, calc(100% - 40px));
   margin: 0 auto;
-  padding: 20px 0 32px;
+  padding: 20px 0 40px;
   color: #3c2018;
 }
 
@@ -13,18 +13,13 @@
 .ak-logistics .ak-ops__panel {
   border-color: #e4d3bf;
   background: #fffdf8;
-  border-radius: 10px;
-}
-
-.ak-logistics .ak-ops__stack {
-  padding: 10px 0;
-  border-top: 1px solid #efe4d6;
+  border-radius: 12px;
 }
 
 .ak-logistics .ak-ops__fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
 }
 
 .ak-logistics .ak-ops__fields label {
@@ -35,12 +30,14 @@
 }
 
 .ak-logistics input,
-.ak-logistics textarea {
+.ak-logistics textarea,
+.ak-logistics select {
   border: 1px solid #e0d2c2;
-  border-radius: 6px;
-  padding: 7px 8px;
+  border-radius: 8px;
+  padding: 8px 10px;
   font: inherit;
   color: #3c2018;
+  background: #fff;
 }
 
 .ak-logistics .ak-ops__btn {
@@ -54,8 +51,162 @@
   color: #791326;
 }
 
+.ak-logistics__stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.ak-logistics__stats article {
+  padding: 14px 16px;
+  border: 1px solid #e4d3bf;
+  border-radius: 12px;
+  background: #fffdf8;
+}
+
+.ak-logistics__stats span {
+  display: block;
+  color: #6b5348;
+  font-size: 12px;
+}
+
+.ak-logistics__stats strong {
+  display: block;
+  margin-top: 6px;
+  color: #791326;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 28px;
+}
+
+.ak-logistics__tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ak-logistics__tabs button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid #e0d2c2;
+  border-radius: 999px;
+  background: #fff;
+  color: #6b5348;
+  cursor: pointer;
+}
+
+.ak-logistics__tabs button.is-active {
+  border-color: #791326;
+  background: #791326;
+  color: #faf3e8;
+}
+
+.ak-logistics__toolbar {
+  display: grid;
+  grid-template-columns: 1fr 220px;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.ak-logistics__table-wrap {
+  overflow: auto;
+}
+
+.ak-logistics__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.ak-logistics__table th,
+.ak-logistics__table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid #efe4d6;
+  text-align: start;
+  vertical-align: middle;
+}
+
+.ak-logistics__table th {
+  color: #6b5348;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ak-logistics__modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: #1b100c88;
+}
+
+.ak-logistics__modal-card {
+  width: min(640px, 100%);
+  max-height: min(88vh, 760px);
+  overflow: auto;
+  padding: 22px;
+  border: 1px solid #e4d3bf;
+  border-radius: 16px;
+  background: #fffdf8;
+}
+
+.ak-logistics__modal-card header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: start;
+}
+
+.ak-logistics__modal-card h2 {
+  margin: 0;
+  color: #791326;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 24px;
+}
+
+.ak-logistics__detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 14px 0;
+}
+
+.ak-logistics__detail-grid h3 {
+  margin: 0 0 6px;
+  color: #6b5348;
+  font-size: 12px;
+}
+
+.ak-logistics__detail-grid ul {
+  margin: 0;
+  padding-inline-start: 18px;
+}
+
+.ak-logistics__note {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  color: #6b5348;
+  font-size: 12px;
+}
+
+.ak-logistics__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 @media (max-width: 800px) {
-  .ak-logistics .ak-ops__fields {
+  .ak-logistics .ak-ops__fields,
+  .ak-logistics__stats,
+  .ak-logistics__toolbar,
+  .ak-logistics__detail-grid {
     grid-template-columns: 1fr;
+  }
+
+  .ak-logistics__table {
+    min-width: 640px;
   }
 }

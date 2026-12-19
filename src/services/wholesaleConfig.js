@@ -243,11 +243,14 @@ export const COMMERCIAL_RULES = {
 
 /** Demo account for the existing B2C fulfillment page only. B2B uses admin-managed shipment updates. */
 export const LOGISTICS_SUPPLIER = {
-  id: 'levant-export',
+  /** Matches seeded Supabase logistics profile id. */
+  id: 'a1111111-b222-c333-d444-e55555555555',
+  legacyId: 'levant-export',
   name: 'Levant Export Logistics',
   email: 'logistics@abukharma.demo',
   password: 'Logistics123!',
   origin: 'Nablus, Palestine',
+  pickupAddress: 'Old City Warehouse, Nablus, Palestine',
 }
 
 export const WHOLESALE_PRODUCTS = [

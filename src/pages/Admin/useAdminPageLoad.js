@@ -7,15 +7,22 @@ import { AdminService } from '../../services'
  * - If we already have cached/prefetched data → ready immediately (show real rows)
  * - Otherwise keep skeleton until the fetch finishes — never flash an empty table
  *   and pretend the page is "done".
+ * - `live: true` → silent soft refresh only when an order event arrives (admin only).
+ *   Default is off so other admin pages / the storefront stay quiet.
  */
-export function useAdminPageLoad(load, deps = [], { initialReady = false } = {}) {
+export function useAdminPageLoad(load, deps = [], { initialReady = false, live = false } = {}) {
   const [ready, setReady] = useState(initialReady)
 
   useEffect(() => {
     let alive = true
 
     const stop = subscribeLoad(
-      (cb) => AdminService.subscribe(cb),
+      (cb) => {
+        if (import.meta.env.VITE_SUPABASE_URL) {
+          return live ? AdminService.subscribeLive(cb) : () => {}
+        }
+        return AdminService.subscribe(cb)
+      },
       async () => {
         try {
           await load()
@@ -23,6 +30,7 @@ export function useAdminPageLoad(load, deps = [], { initialReady = false } = {})
           if (alive) setReady(true)
         }
       },
+      live ? 600 : 250,
     )
 
     return () => {

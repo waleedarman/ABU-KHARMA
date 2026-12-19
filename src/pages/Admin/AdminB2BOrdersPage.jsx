@@ -43,8 +43,34 @@ function offerLines(order) {
     cartonCapacity: item.cartonCapacity,
     fullCartons: item.fullCartons,
     remainingUnits: item.remainingUnits,
-    unitCents: 0,
+    unitCents: Math.max(0, Math.floor(Number(item.unitCents || item.estimate?.unitCents) || 0)),
   }))
+}
+
+function isoPlusDays(days) {
+  const date = new Date()
+  date.setHours(12, 0, 0, 0)
+  date.setDate(date.getDate() + days)
+  const pad = (part) => String(part).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+function demoOfferDefaults(order, currentOffer) {
+  return {
+    packagingCents: Math.max(0, Number(currentOffer?.packagingCents) || 0),
+    taxCents: Math.max(0, Number(currentOffer?.taxCents) || 0),
+    otherCents: Math.max(0, Number(currentOffer?.otherCents) || 0),
+    commercialDiscountPercent: Number(currentOffer?.commercialDiscountPercent) || 0,
+    paymentTerms: currentOffer?.paymentTerms || 'net30-demo',
+    productionTimeline: currentOffer?.productionTimeline || '',
+    deliveryFrom: currentOffer?.deliveryFrom || order?.agreement?.deliveryFrom || isoPlusDays(7),
+    deliveryTo: currentOffer?.deliveryTo || order?.agreement?.deliveryTo || isoPlusDays(14),
+    deliveryDate: currentOffer?.deliveryTo || currentOffer?.deliveryDate || isoPlusDays(14),
+    validUntil: currentOffer?.validUntil || isoPlusDays(10),
+    shippingCents: Math.max(0, Number(currentOffer?.shippingCents ?? 2500)),
+    shippingConfirmed: currentOffer?.shippingConfirmed === true || !currentOffer,
+    terms: currentOffer?.terms || '',
+  }
 }
 
 function AdminB2BOrdersPage() {
@@ -80,29 +106,33 @@ function AdminB2BOrdersPage() {
   const [lines, setLines] = useState([])
   const [pay, setPay] = useState({ method: 'bank-transfer-demo', terms: 'net30-demo', status: 'simulated_paid' })
 
-  const ready = useAdminPageLoad(
-    async () => {
-      await prefetchAdminCore()
-      const warm = adminCacheGet(B2B_CACHE_KEY)
-      if (warm) setOrders(warm)
-      const list = await AdminService.listB2BOrders({ query: '', status: '' })
-      adminCacheSet(B2B_CACHE_KEY, list)
-      setOrders(list)
-      const q = params.get('q')
-      if (q) {
-        const found = list.find((order) => order.id === q || order.reference === q)
-        if (found) openOrder(found)
-      } else if (selected) {
-        const fresh = list.find((order) => order.id === selected.id)
-        if (fresh) {
-          setSelected(fresh)
-          setInventory(await CommercialOrderService.inspectInventory(fresh.id))
-          setReview(await CommercialOrderService.inspectReview(fresh.id))
-        }
+  async function refreshOrders({ keepSelected = true, openId = null } = {}) {
+    const warm = adminCacheGet(B2B_CACHE_KEY)
+    if (warm?.length) setOrders(warm)
+    else await prefetchAdminCore()
+    const list = await AdminService.listB2BOrders({ query: '', status: '' })
+    adminCacheSet(B2B_CACHE_KEY, list)
+    setOrders(list)
+    const q = openId || params.get('q')
+    if (q) {
+      const found = list.find((order) => order.id === q || order.reference === q)
+      if (found) {
+        await openOrder(found)
+        return list
       }
-    },
+    }
+    if (keepSelected && selected) {
+      const fresh = list.find((order) => order.id === selected.id)
+      if (fresh) await openOrder(fresh)
+      else setSelected(null)
+    }
+    return list
+  }
+
+  const ready = useAdminPageLoad(
+    () => refreshOrders({ keepSelected: true }),
     [],
-    { initialReady: Array.isArray(cached) && cached.length > 0 },
+    { initialReady: Array.isArray(cached) && cached.length > 0, live: true },
   )
 
   const rows = useMemo(() => (tab ? orders.filter((order) => order.status === tab) : orders), [orders, tab])
@@ -115,23 +145,30 @@ function AdminB2BOrdersPage() {
     setTrackingNumber(order.shipment?.trackingNumber || '')
     setDeliveryProof('')
     setIssueResolution('')
-    const currentOffer = (order.offers || []).find((offer) => offer.version === order.currentOfferVersion)
-    const nextLines = (currentOffer?.lines || offerLines(order)).map((line) => ({
+    const currentOffer =
+      (order.offers || []).find((offer) => offer.status === 'draft')
+      || (order.offers || []).find((offer) => offer.version === order.currentOfferVersion)
+      || (order.offers || [])[(order.offers || []).length - 1]
+      || null
+    const fallbackLines = offerLines(order)
+    const nextLines = (currentOffer?.lines || fallbackLines).map((line, index) => ({
       ...line,
-      unitCents: currentOffer?.lines ? line.unitCents : 0,
+      unitCents: Math.max(
+        0,
+        Math.floor(
+          Number(
+            currentOffer?.lines
+              ? line.unitCents
+              : line.unitCents || fallbackLines[index]?.unitCents || 0,
+          ) || 0,
+        ),
+      ),
     }))
     setLines(nextLines)
-    setOfferForm((current) => ({
-      ...current,
-      packagingCents: current.packagingCents || 0,
-      shippingCents: currentOffer?.shippingCents ?? 0,
-      shippingConfirmed: currentOffer?.shippingConfirmed === true,
-      deliveryFrom: order.agreement?.deliveryFrom || current.deliveryFrom,
-      deliveryTo: order.agreement?.deliveryTo || current.deliveryTo,
-    }))
+    setOfferForm(demoOfferDefaults(order, currentOffer))
     setPay((current) => ({
       ...current,
-      terms: order.agreement?.paymentTerms || order.payment?.terms || current.terms,
+      terms: order.agreement?.paymentTerms || order.payment?.terms || currentOffer?.paymentTerms || current.terms,
     }))
     setInventory(await CommercialOrderService.inspectInventory(order.id))
     setReview(await CommercialOrderService.inspectReview(order.id))
@@ -144,6 +181,7 @@ function AdminB2BOrdersPage() {
         'delivery-past': t.adminB2bDeliveryPast,
         'delivery-range': t.adminB2bDeliveryRangeError,
         'offer-fields': t.adminB2bOfferFields,
+        'offer-lines': t.adminB2bOfferLines,
         'business-acceptance-required': t.adminB2bAwaitingBoth,
         'payment-required': t.adminB2bPrepaidRequired,
         inventory: t.adminB2bReserveFailed,
@@ -158,13 +196,24 @@ function AdminB2BOrdersPage() {
         'shipment-required': t.adminB2bActionFailed,
         'review-incomplete': t.adminB2bReviewIncompleteAction,
         'agreement-required': t.adminB2bActionFailed,
+        offer: t.adminB2bOfferMissing,
+        persist: t.adminB2bPersistFailed,
+        auth: t.adminB2bAuthFailed,
+        'admin-auth': t.adminB2bAuthFailed,
+        'not-found': t.adminB2bNotFound,
+        'supplier-owned': t.adminB2bSupplierOwnsRest,
       }[result?.reason]
-      setNotice({ title: t.adminNoticeError, text: reasonText || t.adminB2bActionFailed, error: true })
+      setNotice({
+        title: t.adminNoticeError,
+        text: reasonText || result?.message || t.adminB2bActionFailed,
+        error: true,
+      })
     } else {
       setNotice({ title: t.adminNoticeSuccess, text: t.adminB2bSaved })
       setClarify('')
       setReason('')
-      await load()
+      if (result.order) await openOrder(result.order)
+      else await refreshOrders({ keepSelected: true })
     }
   }
 
@@ -233,8 +282,18 @@ function AdminB2BOrdersPage() {
         }}
         onClarify={() => run(CommercialOrderService.adminRequestClarification(selected.id, clarify))}
         onReject={() => run(CommercialOrderService.adminRejectOrder(selected.id, { reason }))}
-        onDraft={() => run(CommercialOrderService.adminSaveOffer(selected.id, { ...offerForm, lines }, { send: false }))}
+        onDraft={() => {
+          if (!lines.length || lines.some((line) => Number(line.unitCents) < 1)) {
+            setNotice({ title: t.adminNoticeError, text: t.adminB2bOfferLines, error: true })
+            return
+          }
+          run(CommercialOrderService.adminSaveOffer(selected.id, { ...offerForm, lines }, { send: false }))
+        }}
         onSendOffer={() => {
+          if (!lines.length || lines.some((line) => Number(line.unitCents) < 1)) {
+            setNotice({ title: t.adminNoticeError, text: t.adminB2bOfferLines, error: true })
+            return
+          }
           if (!offerForm.paymentTerms || !offerForm.deliveryFrom || !offerForm.deliveryTo || !offerForm.validUntil || !offerForm.shippingConfirmed) {
             setNotice({ title: t.adminNoticeError, text: t.adminB2bOfferFields, error: true })
             return

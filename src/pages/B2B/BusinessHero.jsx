@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import homeHero from '@ak-home/home-hero-nablus.jpg'
-import tatreezMotif from '../../assets/site-images/auth/tatreez-motif.png'
+import tatreezMotif from '../../assets/auth/site/tatreez-motif.png'
 import { useLanguage } from '../../i18n/LanguageContext'
 import '../UnsereGeschichte/HeroHome.css'
 

@@ -5,8 +5,14 @@ export function mapOrderRow(row, items = []) {
   const rewards = row.rewards || {}
   return {
     id: row.id,
-    customerKey: row.user_id ? `uid:${row.user_id}` : null,
+    customerKey: row.user_id
+      ? `uid:${row.user_id}`
+      : rewards.isGuest || rewards.guestEmail
+        ? `guest:${String(rewards.guestEmail || row.shipping_address?.email || '').toLowerCase()}`
+        : null,
     userId: row.user_id,
+    isGuest: Boolean(rewards.isGuest) || (!row.user_id && Boolean(rewards.guestEmail || row.shipping_address?.email)),
+    contactEmail: rewards.guestEmail || row.shipping_address?.email || null,
     createdAt: Date.parse(row.created_at) || Date.now(),
     updatedAt: Date.parse(row.updated_at) || Date.now(),
     status: row.status,
@@ -43,6 +49,10 @@ export function mapOrderRow(row, items = []) {
     loyaltyReward: Boolean(rewards.loyaltyReward),
     isFreeBottle: Boolean(rewards.isFreeBottle),
     bottleCount: Number(rewards.bottleCount || 0) || undefined,
+    invoice: rewards.invoice || null,
+    invoiceId: rewards.invoice?.id || rewards.invoiceId || null,
+    logisticsPartnerId: row.logistics_partner_id || rewards.logisticsPartnerId || null,
+    logisticsMeta: row.logistics_meta || rewards.logisticsMeta || {},
   }
 }
 
@@ -126,10 +136,56 @@ export function mapAddressRow(row) {
   }
 }
 
+function isFormalAgreement(value) {
+  if (!value || typeof value !== 'object') return false
+  return Boolean(
+    value.id
+    || value.offerVersion
+    || value.approvals
+    || Array.isArray(value.lines)
+    || value.totalCents
+    || value.paymentTerms
+    || value.deliveryFrom
+    || value.deliveryTo,
+  )
+}
+
+function resolveCurrentOfferVersion(offers = [], explicit) {
+  const version = Number(explicit) || 0
+  if (version > 0) return version
+  const list = Array.isArray(offers) ? offers : []
+  const active = [...list].reverse().find((item) => ['sent', 'accepted'].includes(item?.status))
+  if (Number(active?.version) > 0) return Number(active.version)
+  return list.reduce((max, item) => Math.max(max, Number(item?.version) || 0), 0)
+}
+
 export function mapCommercialRow(row) {
   if (!row) return null
   const createdAt = Date.parse(row.created_at) || Date.now()
   const updatedAt = Date.parse(row.updated_at) || createdAt
+  const rawAgreement = row.agreement && Object.keys(row.agreement).length ? row.agreement : null
+  const payment = row.payment || {}
+  const legacyMeta =
+    typeof row.items?.[0] === 'object' && row.items[0]?.__meta ? row.items[0].__meta : {}
+  const requestMeta = rawAgreement?.requestMeta && typeof rawAgreement.requestMeta === 'object'
+    ? rawAgreement.requestMeta
+    : {}
+  const deliveryAddress =
+    requestMeta.deliveryAddress
+    || legacyMeta.deliveryAddress
+    || rawAgreement?.deliveryAddress
+    || null
+  const agreement = isFormalAgreement(rawAgreement) ? rawAgreement : null
+  const offers = Array.isArray(row.offers) ? row.offers : []
+  const currentOfferVersion = resolveCurrentOfferVersion(
+    offers,
+    legacyMeta.currentOfferVersion || requestMeta.currentOfferVersion,
+  )
+  const receipt =
+    (payment.receipt && typeof payment.receipt === 'object' ? payment.receipt : null)
+    || (rawAgreement?.receipt && typeof rawAgreement.receipt === 'object' ? rawAgreement.receipt : null)
+    || legacyMeta.receipt
+    || null
   return {
     id: row.id,
     reference: row.id,
@@ -141,10 +197,16 @@ export function mapCommercialRow(row) {
     contactName: row.contact_name || '',
     businessEmail: row.contact_email || '',
     items: Array.isArray(row.items) ? row.items : [],
-    offers: Array.isArray(row.offers) ? row.offers : [],
-    agreement: row.agreement && Object.keys(row.agreement).length ? row.agreement : null,
-    payment: row.payment || {},
-    paymentStatus: row.payment?.status || 'unpaid',
+    offers,
+    currentOfferVersion,
+    agreement,
+    payment,
+    paymentStatus: payment.status || legacyMeta.paymentStatus || 'unpaid',
+    invoiceId: payment.invoiceId || payment.invoice?.id || legacyMeta.invoiceId || null,
+    invoice: payment.invoice || legacyMeta.invoice || null,
+    confirmedByAdmin: Boolean(
+      agreement?.confirmedByAdmin || agreement?.approvals?.admin?.at || legacyMeta.confirmedByAdmin,
+    ),
     shipment: row.shipment && Object.keys(row.shipment).length ? row.shipment : null,
     inventoryAllocation: row.inventory_allocation && Object.keys(row.inventory_allocation).length
       ? row.inventory_allocation
@@ -155,11 +217,50 @@ export function mapCommercialRow(row) {
     currency: row.currency || 'EUR',
     createdAt,
     updatedAt,
-    ...(typeof row.items?.[0] === 'object' && row.items[0]?.__meta ? row.items[0].__meta : {}),
+    ...legacyMeta,
+    phone: requestMeta.phone || legacyMeta.phone || '',
+    vatId: requestMeta.vatId || legacyMeta.vatId || '',
+    preferredDeliveryDate: requestMeta.preferredDeliveryDate || legacyMeta.preferredDeliveryDate || null,
+    packagingNotes: requestMeta.packagingNotes || legacyMeta.packagingNotes || '',
+    deliveryAddress: deliveryAddress || legacyMeta.deliveryAddress || null,
+    shippingAddress: deliveryAddress || legacyMeta.shippingAddress || null,
+    requestMeta,
+    receipt: receipt || legacyMeta.receipt || null,
   }
 }
 
 export function commercialToRow(order, userId) {
+  const payment = {
+    ...(order.payment || {}),
+    status: order.paymentStatus || order.payment?.status || 'unpaid',
+  }
+  if (order.invoiceId || order.invoice) {
+    payment.invoiceId = order.invoiceId || order.invoice?.id || payment.invoiceId || null
+    if (order.invoice) payment.invoice = order.invoice
+  }
+  if (order.receipt && typeof order.receipt === 'object') {
+    payment.receipt = order.receipt
+  }
+  const deliveryAddress = order.deliveryAddress || order.shippingAddress || null
+  const requestMeta = {
+    ...(order.requestMeta || {}),
+    ...(order.agreement?.requestMeta || {}),
+    ...(deliveryAddress ? { deliveryAddress } : {}),
+    ...(order.phone ? { phone: order.phone } : {}),
+    ...(order.vatId ? { vatId: order.vatId } : {}),
+    ...(order.preferredDeliveryDate ? { preferredDeliveryDate: order.preferredDeliveryDate } : {}),
+    ...(order.packagingNotes ? { packagingNotes: order.packagingNotes } : {}),
+    ...(Number(order.currentOfferVersion) > 0 ? { currentOfferVersion: Number(order.currentOfferVersion) } : {}),
+  }
+  const baseAgreement = isFormalAgreement(order.agreement) ? { ...order.agreement } : {}
+  const agreement = {
+    ...baseAgreement,
+    ...(isFormalAgreement(order.agreement)
+      ? { confirmedByAdmin: Boolean(order.confirmedByAdmin ?? order.agreement?.confirmedByAdmin) }
+      : {}),
+    ...(Object.keys(requestMeta).length ? { requestMeta } : {}),
+    ...(order.receipt && typeof order.receipt === 'object' ? { receipt: order.receipt } : {}),
+  }
   return {
     id: order.id || order.reference,
     user_id: userId || order.userId,
@@ -169,8 +270,8 @@ export function commercialToRow(order, userId) {
     contact_email: order.businessEmail || order.email || '',
     items: order.items || [],
     offers: order.offers || [],
-    agreement: order.agreement || {},
-    payment: order.payment || {},
+    agreement,
+    payment,
     shipment: order.shipment || {},
     inventory_allocation: order.inventoryAllocation || {},
     activity: order.activity || order.statusHistory || [],

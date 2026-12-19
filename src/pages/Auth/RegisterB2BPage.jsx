@@ -86,6 +86,13 @@ function RegisterB2BPage() {
     try {
       setAccountType('b2b')
       const result = await mockAuth.signUpB2B(form)
+      if (result?.needsEmailConfirmation) {
+        navigate('/anmelden', {
+          replace: true,
+          state: { notice: t.emailConfirmSent, accountHint: 'b2b', next: '/unternehmen' },
+        })
+        return
+      }
       navigate(result.next || '/unternehmen', { replace: true })
     } catch (err) {
       setError(err.code === 'EMAIL_EXISTS' ? t.emailExists : t.genericError)

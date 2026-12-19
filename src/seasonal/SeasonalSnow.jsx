@@ -1,4 +1,4 @@
-import snowflake from '../assets/welcome-game/christmas/effects/snow-particle.png'
+import snowflake from '../assets/game/christmas/effects/snow-particle.png'
 
 const layers = [
   { name: 'far', count: 8, size: [9, 15], duration: [21, 31], opacity: [0.38, 0.56], blur: 0 },

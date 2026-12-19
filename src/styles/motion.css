@@ -1,0 +1,304 @@
+/**
+ * Soft admin-feel motion — CSS only.
+ * Tokens live in design-tokens.css (--ak-ease-soft, --ak-motion-*).
+ */
+
+@keyframes ak-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--ak-rise-y));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ak-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ak-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ak-modal-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ak-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ak-row-exit {
+  to {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+@keyframes ak-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Page shell */
+.ak-page-transition {
+  min-height: 1px;
+  animation: ak-page-enter var(--ak-motion-page) var(--ak-ease-soft) both;
+}
+
+.ak-page-transition.is-ready {
+  /* content swapped in after skeleton */
+  animation: ak-fade-in var(--ak-motion-base) var(--ak-ease-out) both;
+}
+
+/* Staggered sections / KPI cards */
+.ak-motion-stagger > *,
+.ak-admin__content > .ak-admin-pagehead,
+.ak-admin__content > .ak-admin-metrics,
+.ak-admin__content > .ak-admin-filterdeck,
+.ak-admin__content > .ak-admin-panel,
+.ak-admin__content > .ak-admin-table-wrap,
+.ak-admin__content > section,
+.ak-admin__content > div > .ak-admin-metrics {
+  animation: ak-rise var(--ak-motion-base) var(--ak-ease-soft) both;
+}
+
+.ak-motion-stagger > *:nth-child(1),
+.ak-admin__content > *:nth-child(1) {
+  animation-delay: 30ms;
+}
+.ak-motion-stagger > *:nth-child(2),
+.ak-admin__content > *:nth-child(2) {
+  animation-delay: 70ms;
+}
+.ak-motion-stagger > *:nth-child(3),
+.ak-admin__content > *:nth-child(3) {
+  animation-delay: 110ms;
+}
+.ak-motion-stagger > *:nth-child(4),
+.ak-admin__content > *:nth-child(4) {
+  animation-delay: 150ms;
+}
+.ak-motion-stagger > *:nth-child(5),
+.ak-admin__content > *:nth-child(5) {
+  animation-delay: 190ms;
+}
+.ak-motion-stagger > *:nth-child(n + 6),
+.ak-admin__content > *:nth-child(n + 6) {
+  animation-delay: 230ms;
+}
+
+.ak-admin-metric,
+.ak-admin-metrics > * {
+  animation: ak-rise var(--ak-motion-base) var(--ak-ease-soft) both;
+}
+
+/* Interactive feedback — soft, fast */
+.ak-navbar__link,
+.ak-admin__nav a,
+.ak-admin-btn,
+.ak-admin__collapse,
+.ak-admin__icon-btn,
+.ak-wg-btn,
+.ak-co__nav button,
+.ak-shop-product,
+a.ak-kolektion__card {
+  transition:
+    transform var(--ak-motion-fast) var(--ak-ease-out),
+    opacity var(--ak-motion-fast) var(--ak-ease-out),
+    color var(--ak-motion-fast) var(--ak-ease-out),
+    background-color var(--ak-motion-fast) var(--ak-ease-out),
+    border-color var(--ak-motion-fast) var(--ak-ease-out),
+    box-shadow var(--ak-motion-fast) var(--ak-ease-out);
+}
+
+.ak-navbar__link:hover {
+  transform: translateY(-2px);
+}
+
+.ak-admin__nav a:hover {
+  transform: translateX(2px);
+}
+
+html[dir='rtl'] .ak-admin__nav a:hover {
+  transform: translateX(-2px);
+}
+
+.ak-admin-btn:hover:not(:disabled),
+.ak-admin-metric.is-clickable:hover,
+.ak-admin-panel:hover {
+  transform: translateY(-1px);
+}
+
+.ak-admin-btn:active:not(:disabled),
+.ak-navbar__link:active,
+.ak-admin__nav a:active {
+  transform: translateY(0);
+  transition-duration: 90ms;
+}
+
+/* Modals */
+.ak-admin-modal__scrim,
+.ak-admin-drawer-scrim,
+.ak-checkout-modal::backdrop,
+.ak-refer-modal {
+  animation: ak-overlay-in var(--ak-motion-fast) var(--ak-ease-out) both;
+}
+
+.ak-admin-modal__card,
+.ak-admin-drawer__panel,
+.ak-checkout-modal__content,
+.ak-refer-modal__card,
+.ak-admin-notice,
+.ak-admin-notice-root .ak-admin-notice {
+  animation: ak-modal-card-in var(--ak-motion-base) var(--ak-ease-soft) both;
+}
+
+.ak-admin-notice-scrim {
+  animation: ak-overlay-in var(--ak-motion-fast) var(--ak-ease-out) both;
+}
+
+/* Toast */
+.ak-referral-toast {
+  animation: ak-toast-in var(--ak-motion-base) var(--ak-ease-soft) both !important;
+}
+
+/* Table row exit before DOM removal */
+.ak-admin-table tbody tr.is-exiting,
+.ak-row-exit {
+  animation: ak-row-exit var(--ak-motion-fast) var(--ak-ease-out) forwards;
+  pointer-events: none;
+}
+
+/* Route / content skeletons — layout-shaped, not a centered spinner */
+.ak-route-skel {
+  width: min(1120px, calc(100% - 40px));
+  margin: 28px auto;
+  display: grid;
+  gap: 14px;
+  animation: ak-fade-in var(--ak-motion-fast) var(--ak-ease-out) both;
+}
+
+.ak-route-skel__hero {
+  height: 120px;
+  border-radius: 16px;
+  background: linear-gradient(90deg, #ebe4da 25%, #f4efe7 37%, #ebe4da 63%);
+  background-size: 400% 100%;
+  animation: ak-skel-shimmer 1.15s ease infinite;
+}
+
+.ak-route-skel__row {
+  height: 48px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #ebe4da 25%, #f4efe7 37%, #ebe4da 63%);
+  background-size: 400% 100%;
+  animation: ak-skel-shimmer 1.15s ease infinite;
+}
+
+.ak-route-skel__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ak-route-skel__grid span {
+  height: 88px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #ebe4da 25%, #f4efe7 37%, #ebe4da 63%);
+  background-size: 400% 100%;
+  animation: ak-skel-shimmer 1.15s ease infinite;
+}
+
+@keyframes ak-skel-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: 0 0;
+  }
+}
+
+.ak-admin-skeleton,
+.ak-admin-dash-skel,
+.ak-content-fade {
+  animation: ak-fade-in var(--ak-motion-base) var(--ak-ease-out) both;
+}
+
+/* Images */
+img[loading='lazy'] {
+  content-visibility: auto;
+}
+
+@media (max-width: 720px) {
+  .ak-route-skel__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ak-page-transition,
+  .ak-motion-stagger > *,
+  .ak-admin__content > *,
+  .ak-admin-metric,
+  .ak-admin-metrics > *,
+  .ak-admin-modal__scrim,
+  .ak-admin-drawer-scrim,
+  .ak-admin-modal__card,
+  .ak-admin-drawer__panel,
+  .ak-checkout-modal__content,
+  .ak-refer-modal__card,
+  .ak-referral-toast,
+  .ak-admin-table tbody tr.is-exiting,
+  .ak-row-exit,
+  .ak-route-skel,
+  .ak-route-skel__hero,
+  .ak-route-skel__row,
+  .ak-route-skel__grid span,
+  .ak-admin-skeleton,
+  .ak-content-fade {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .ak-navbar__link:hover,
+  .ak-admin__nav a:hover,
+  .ak-admin-btn:hover:not(:disabled),
+  .ak-admin-metric.is-clickable:hover,
+  .ak-admin-panel:hover {
+    transform: none !important;
+  }
+}

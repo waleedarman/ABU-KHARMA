@@ -1,5 +1,6 @@
 const KEY = 'abu-kharma-cart'
 const EVENT = 'abu-kharma-cart-change'
+const ACTIVITY_KEY = 'abu-kharma-cart-activity'
 
 function read() {
   try {
@@ -12,7 +13,20 @@ function read() {
 
 function write(items) {
   localStorage.setItem(KEY, JSON.stringify(items))
+  try {
+    localStorage.setItem(ACTIVITY_KEY, String(Date.now()))
+  } catch {
+    // ignore
+  }
   window.dispatchEvent(new Event(EVENT))
+}
+
+export function getCartLastActivity() {
+  try {
+    return Number(localStorage.getItem(ACTIVITY_KEY) || 0)
+  } catch {
+    return 0
+  }
 }
 
 function lineKey(productId, sizeId = '250') {

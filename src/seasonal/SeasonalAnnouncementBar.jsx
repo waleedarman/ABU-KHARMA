@@ -1,7 +1,7 @@
 import { useLocation } from 'react-router-dom'
 import { useLanguage } from '../i18n/LanguageContext'
 import { useSeasonalTheme } from './SeasonalThemeContext.js'
-import snowflake from '../assets/welcome-game/christmas/icons/snowflake.svg'
+import snowflake from '../assets/game/christmas/icons/snowflake.svg'
 import './SeasonalDecorations.css'
 
 export default function SeasonalAnnouncementBar() {

@@ -9,7 +9,7 @@ function AdminLoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [email, setEmail] = useState(AdminAuth.DEMO.email)
-  const [password, setPassword] = useState(AdminAuth.DEMO.password)
+  const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 

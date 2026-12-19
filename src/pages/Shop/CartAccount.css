@@ -441,6 +441,22 @@
   line-height: 1.4;
 }
 
+.ak-bag__stock {
+  margin: 8px 0 0;
+  color: #9a2f3d;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.ak-bag__stock--banner {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, #9a2f3d 28%, var(--ak-shop-line));
+  border-radius: 8px;
+  background: color-mix(in srgb, #9a2f3d 8%, #fff);
+}
+
 .ak-bag__checkout {
   width: 100%;
   min-height: 48px;

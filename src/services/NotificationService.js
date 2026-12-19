@@ -24,14 +24,33 @@ function resolveUserId(customerKey) {
   return session?.userId || null
 }
 
-function pushNote(customerKey, note) {
-  if (!customerKey) return
+async function pushNote(customerKey, note) {
+  if (!customerKey) return { ok: false, reason: 'customerKey' }
   const entry = {
     id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     customerKey,
     read: false,
     at: Date.now(),
     ...note,
+  }
+
+  const userId = resolveUserId(customerKey)
+  const live = Boolean(userId && import.meta.env.VITE_SUPABASE_URL)
+  if (live) {
+    const audience =
+      customerKey.startsWith('b2b:') || customerKey.startsWith('uid:') ? 'b2b' : 'customer'
+    const { error } = await supabase.from('notifications').insert({
+      user_id: userId,
+      audience,
+      title: entry.title || 'Notification',
+      body: entry.text || '',
+      read: false,
+      meta: { type: entry.type, refId: entry.refId, href: entry.href || null, localId: entry.id },
+    })
+    if (error) {
+      console.warn('[NotificationService] supabase insert failed', error.message)
+      return { ok: false, reason: 'persist', message: error.message }
+    }
   }
 
   updateDb((db) => {
@@ -52,24 +71,7 @@ function pushNote(customerKey, note) {
   )
   writeLocal([entry, ...local])
 
-  const userId = resolveUserId(customerKey)
-  if (userId && import.meta.env.VITE_SUPABASE_URL) {
-    supabase
-      .from('notifications')
-      .insert({
-        user_id: userId,
-        audience: customerKey.startsWith('b2b:') || customerKey.startsWith('uid:') ? 'business' : 'customer',
-        title: entry.title || 'Notification',
-        body: entry.text || '',
-        read: false,
-        meta: { type: entry.type, refId: entry.refId, href: entry.href || null, localId: entry.id },
-      })
-      .then(({ error }) => {
-        if (error) console.warn('[NotificationService] supabase insert failed', error.message)
-      })
-  }
-
-  return entry
+  return { ok: true, entry }
 }
 
 export const NotificationService = {

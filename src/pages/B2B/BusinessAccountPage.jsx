@@ -29,7 +29,7 @@ import {
   X,
 } from 'lucide-react'
 import { AuthService, CommercialLeadService, CommercialOrderService, WHOLESALE_PRODUCTS, isValidGermanPostalCode } from '../../services'
-import { businessKeyFromSession, getDb } from '../../services/mockDb'
+import { businessKeyFromSession } from '../../services/mockDb'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { formatDay, money, statusLabel } from './b2bFormat'
 import { agreementStatusLabel } from './AgreementPreview'
@@ -242,6 +242,18 @@ function BusinessAccountPage() {
   useEffect(() => {
     if (!AuthService.isB2BLoggedIn()) return undefined
     let active = true
+    async function hydrateProfile() {
+      await AuthService.waitForAuthReady?.()
+      const freshUser = (await AuthService.refreshProfile?.()) || AuthService.getCurrentUser()
+      if (!active || !freshUser) return
+      setUser(freshUser)
+      setForm(emptyForm(freshUser))
+      setSameAsDelivery(!freshUser.billingStreet || (
+        freshUser.billingStreet === freshUser.address
+        && freshUser.billingPostalCode === freshUser.postalCode
+        && freshUser.billingCity === freshUser.city
+      ))
+    }
     async function load() {
       const [nextOrders, nextSamples, nextQuotes] = await Promise.all([
         CommercialOrderService.listForBusiness(), CommercialLeadService.listSamples(), CommercialLeadService.listQuotations(),
@@ -250,13 +262,21 @@ function BusinessAccountPage() {
       setOrders(nextOrders)
       setSamples(nextSamples)
       setQuotations(nextQuotes)
-      setInvoices(getDb().businessInvoices?.[businessKey] || [])
+      setInvoices(await CommercialOrderService.listInvoicesForBusiness(businessKey))
       setUser(AuthService.getCurrentUser())
     }
+    hydrateProfile()
     load()
     const stopOrders = CommercialOrderService.subscribe(load)
     const stopLeads = CommercialLeadService.subscribe(load)
-    return () => { active = false; stopOrders?.(); stopLeads?.() }
+    const onAuth = () => setUser(AuthService.getCurrentUser())
+    window.addEventListener('abu-kharma-auth-change', onAuth)
+    return () => {
+      active = false
+      stopOrders?.()
+      stopLeads?.()
+      window.removeEventListener('abu-kharma-auth-change', onAuth)
+    }
   }, [businessKey])
 
   useEffect(() => {
@@ -302,10 +322,10 @@ function BusinessAccountPage() {
     setNotice('')
   }
 
-  function saveProfile() {
+  async function saveProfile() {
     const message = validateProfile(form, t, copy)
     if (message) { setError(message); return }
-    const result = AuthService.updateBusinessProfile({
+    const result = await AuthService.updateBusinessProfile({
       companyName: form.companyName, businessType: form.businessType, vatId: form.vatId.toUpperCase(),
       website: form.website, contactName: form.contactName, phone: form.phone,
     })
@@ -316,13 +336,13 @@ function BusinessAccountPage() {
     setNotice(copy.saved)
   }
 
-  function saveAddresses() {
+  async function saveAddresses() {
     const message = validateAddresses(form, sameAsDelivery, t)
     if (message) { setError(message); return }
     const billing = sameAsDelivery
       ? { billingStreet: form.address, billingPostalCode: form.postalCode, billingCity: form.city, billingCountry: form.country || 'DE' }
       : { billingStreet: form.billingStreet, billingPostalCode: form.billingPostalCode, billingCity: form.billingCity, billingCountry: form.billingCountry || 'DE' }
-    const result = AuthService.updateBusinessProfile({ address: form.address, postalCode: form.postalCode, city: form.city, country: form.country || 'DE', ...billing })
+    const result = await AuthService.updateBusinessProfile({ address: form.address, postalCode: form.postalCode, city: form.city, country: form.country || 'DE', ...billing })
     if (!result.ok) { setError(t.b2bErrSubmit); return }
     setUser(result.user)
     setEditTarget('')
@@ -402,12 +422,16 @@ function BusinessAccountPage() {
           </div>
           <div className="ak-account__table-scroll">
             <table className="ak-account__table"><thead><tr><th><Package size={16} />{copy.reference}</th><th>{copy.status}</th><th><CalendarDays size={16} />{copy.date}</th><th>{copy.action}</th></tr></thead>
-              <tbody>{filteredOrders.map((order) => <tr key={order.id}>
+              <tbody>{filteredOrders.map((order) => {
+                const needsOfferAction = order.status === 'offer_sent'
+                return (
+                <tr key={order.id}>
                 <td className="ak-account__reference"><Package size={18} />{order.reference}</td>
                 <td><span className={`ak-account__badge ak-account__badge--${order.status === 'confirmed' || order.status === 'completed' || order.status === 'delivered' ? 'success' : order.status === 'rejected' || order.status === 'cancelled' ? 'danger' : order.status === 'preparing_commercial_offer' || order.status === 'offer_sent' ? 'info' : 'pending'}`}>{statusLabel(order.status, lang)}</span></td>
                 <td>{formatDay(order.createdAt, lang)}</td>
-                <td><Link className="ak-account__row-link" to={`/unternehmen/auftraege/${order.id}`}>{t.b2bOpenOrder}<ArrowUpRight size={14} /></Link></td>
-              </tr>)}
+                <td><Link className="ak-account__row-link" to={`/unternehmen/auftraege/${order.id}`}>{needsOfferAction ? t.b2bAcceptOffer : t.b2bOpenOrder}<ArrowUpRight size={14} /></Link></td>
+              </tr>
+              )})}
               {!filteredOrders.length ? <tr><td colSpan="4" className="ak-account__empty">{orders.length ? copy.noMatches : copy.requestsEmpty}</td></tr> : null}</tbody>
             </table>
           </div>

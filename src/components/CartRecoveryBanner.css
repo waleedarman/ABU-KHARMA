@@ -1,0 +1,128 @@
+.ak-cart-recovery {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  z-index: 80;
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+  padding: 12px 12px 0;
+}
+
+.ak-cart-recovery__inner {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  width: min(720px, 100%);
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, #7a2e3a 22%, #e7d8cf);
+  border-radius: 14px;
+  background: #fffaf6;
+  box-shadow: 0 12px 32px rgba(42, 28, 24, 0.14);
+  color: #2a1c18;
+  animation: ak-cart-recovery-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ak-cart-recovery__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: #f3e4df;
+  color: #7a2e3a;
+  flex-shrink: 0;
+}
+
+.ak-cart-recovery__copy {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.ak-cart-recovery__copy strong {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.ak-cart-recovery__copy p {
+  margin: 2px 0 0;
+  color: #6b5a52;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.ak-cart-recovery__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+.ak-cart-recovery__primary,
+.ak-cart-recovery__ghost,
+.ak-cart-recovery__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  text-decoration: none;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.ak-cart-recovery__primary {
+  background: #7a2e3a;
+  color: #fff;
+}
+
+.ak-cart-recovery__ghost {
+  background: transparent;
+  color: #7a2e3a;
+  border: 1px solid #e7d8cf;
+}
+
+.ak-cart-recovery__close {
+  width: 34px;
+  padding: 0;
+  background: transparent;
+  color: #6b5a52;
+}
+
+@keyframes ak-cart-recovery-in {
+  from {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ak-cart-recovery__inner {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .ak-cart-recovery {
+    padding: 8px 8px 0;
+  }
+
+  .ak-cart-recovery__actions {
+    width: 100%;
+  }
+
+  .ak-cart-recovery__primary,
+  .ak-cart-recovery__ghost {
+    flex: 1 1 auto;
+  }
+}

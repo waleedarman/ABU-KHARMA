@@ -736,6 +736,12 @@ export function DataTable({
   const [sort, setSort] = useState({ key: null, dir: 'asc' })
   const [page, setPage] = useState(0)
   const [query, setQuery] = useState('')
+  const [searchDraft, setSearchDraft] = useState('')
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQuery(searchDraft), 180)
+    return () => window.clearTimeout(timer)
+  }, [searchDraft])
 
   useEffect(() => {
     setPage(0)
@@ -785,8 +791,8 @@ export function DataTable({
             <span className="ak-admin-table-search__icon" aria-hidden="true">⌕</span>
             <input
               type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              value={searchDraft}
+              onChange={(event) => setSearchDraft(event.target.value)}
               placeholder={searchPlaceholder}
               aria-label={searchPlaceholder}
             />

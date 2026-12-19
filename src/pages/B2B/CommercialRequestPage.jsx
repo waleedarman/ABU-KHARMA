@@ -12,7 +12,7 @@ import {
   writeSubmittedRequest,
 } from './requestDraft'
 import './CommercialRequest.css'
-import emptyRequestImage from '../../../abu-kharma-request-assets/empty-commercial-request.png'
+import emptyRequestImage from '../../assets/business/empty-commercial-request.png'
 
 const images = {
   'qizha-paste': '/images/collection-redesign/qizha.webp',
@@ -54,12 +54,13 @@ function makeRequestToken() {
 }
 
 function accountAddress(user) {
-  const split = splitStreet(user?.address)
+  const rawStreet = user?.address || user?.billingStreet || ''
+  const split = splitStreet(rawStreet)
   return normalizeAddress({
     street: split.street,
     houseNumber: split.houseNumber,
-    postalCode: user?.postalCode,
-    city: user?.city,
+    postalCode: user?.postalCode || user?.billingPostalCode,
+    city: user?.city || user?.billingCity,
     country: 'DE',
   })
 }
@@ -68,7 +69,7 @@ function CommercialRequestPage() {
   const { t, isRtl } = useLanguage()
   const navigate = useNavigate()
   const location = useLocation()
-  const user = AuthService.getCurrentUser()
+  const [user, setUser] = useState(() => AuthService.getCurrentUser())
   const products = useMemo(() => CommercialOrderService.getProducts(), [])
   const saved = readRequestState()
   const [requestToken, setRequestToken] = useState(() => saved.requestToken || makeRequestToken())
@@ -90,6 +91,36 @@ function CommercialRequestPage() {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(() => readSubmittedRequest())
+
+  useEffect(() => {
+    let active = true
+    async function hydrateFromAccount() {
+      await AuthService.waitForAuthReady?.()
+      const nextUser = (await AuthService.refreshProfile?.()) || AuthService.getCurrentUser()
+      if (!active || !nextUser) return
+      setUser(nextUser)
+      const fromAccount = accountAddress(nextUser)
+      const hasAccountAddress = Boolean(fromAccount.street && fromAccount.city && fromAccount.postalCode)
+      if (!hasAccountAddress) return
+      // Prefer account profile over empty draft / stale sessionStorage.
+      if (addressMode === 'account' || !(address.street && address.city && address.postalCode)) {
+        setAddressMode('account')
+        setAddressId('account')
+        setAddress(fromAccount)
+      }
+    }
+    hydrateFromAccount()
+    const onAuth = () => {
+      const nextUser = AuthService.getCurrentUser()
+      setUser(nextUser)
+      if (addressMode === 'account') setAddress(accountAddress(nextUser))
+    }
+    window.addEventListener('abu-kharma-auth-change', onAuth)
+    return () => {
+      active = false
+      window.removeEventListener('abu-kharma-auth-change', onAuth)
+    }
+  }, [])
 
   useEffect(() => {
     if (addressMode !== 'account') return
@@ -230,10 +261,11 @@ function CommercialRequestPage() {
       setStep(productError ? 1 : 2)
       return
     }
-    const delivery = addressMode === 'account' ? accountAddress(user) : normalizeAddress(address)
+    const liveUser = AuthService.getCurrentUser() || user
+    const delivery = addressMode === 'account' ? accountAddress(liveUser) : normalizeAddress(address)
     setAddress(delivery)
     setSubmitting(true)
-    const key = `req-${user.email}-${requestToken}`
+    const key = `req-${liveUser.email}-${requestToken}`
     let result
     try {
       result = await CommercialOrderService.create(
@@ -243,11 +275,11 @@ function CommercialRequestPage() {
           preferredDeliveryDate,
           notes,
           packagingNotes,
-          companyName: user.companyName,
-          contactName: user.contactName,
-          businessEmail: user.email,
-          phone: user.phone,
-          vatId: user.vatId,
+          companyName: liveUser.companyName,
+          contactName: liveUser.contactName,
+          businessEmail: liveUser.email,
+          phone: liveUser.phone,
+          vatId: liveUser.vatId,
         },
         { idempotencyKey: key },
       )

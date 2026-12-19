@@ -12,9 +12,7 @@ export function withTimeout(promise, ms = REMOTE_TIMEOUT_MS, fallback = undefine
 
 /**
  * Debounce + single-flight wrapper for subscribe(load) loops.
- * In remote (Supabase) mode, mockDb chatter must not re-trigger full page loads —
- * pass `subscribe: () => () => {}` from the service, or rely on AdminService.subscribe
- * being a no-op when VITE_SUPABASE_URL is set.
+ * Pass a no-op subscribe for quiet pages; admin order pages opt into subscribeLive.
  */
 export function subscribeLoad(subscribe, load, debounceMs = 250) {
   let timer = null

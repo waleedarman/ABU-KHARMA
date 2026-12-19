@@ -4,9 +4,12 @@ import {
   isB2BLoggedIn,
   isB2CLoggedIn,
   mockAuth,
+  refreshProfile,
   setAccountType,
   updateBusinessProfile,
+  updateCustomerProfile,
   signOut,
+  waitForAuthReady,
 } from '../auth/mockAuth'
 
 const PENDING_KEY = 'abu-kharma-auth-pending'
@@ -14,7 +17,10 @@ const PENDING_KEY = 'abu-kharma-auth-pending'
 export const AuthService = {
   getSession,
   getCurrentUser,
+  refreshProfile,
+  waitForAuthReady,
   updateBusinessProfile,
+  updateCustomerProfile,
   isB2CLoggedIn,
   isB2BLoggedIn,
   setAccountType,

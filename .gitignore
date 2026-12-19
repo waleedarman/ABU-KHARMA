@@ -37,6 +37,7 @@ lerna-debug.log*
 service-account*.json
 secrets/
 credentials/
+DEMO-ACCOUNTS.txt
 
 # Local databases and sensitive backups
 *.sqlite
@@ -58,6 +59,20 @@ temp/
 *.swo
 *~
 *.orig
+
+# Cleanup backups (store outside the repo)
+ABU-KHARMA-CLEANUP-BACKUP*/
+/abu-kharma-christmas-game/
+/abu-kharma-request-assets/
+/public/images/**/_cutouts/
+/public/images/**/_original-bg/
+
+# QA / Playwright artifacts
+/playwright-report/
+/test-results/
+/blob-report/
+*.webm
+supabase/pending_review/
 
 # Local archives and exported bundles
 *.zip
@@ -92,6 +107,7 @@ tmp-*.webp
 *-mockup.webp
 
 # IDE and editor state
+.cursor/
 .idea/
 .fleet/
 .history/

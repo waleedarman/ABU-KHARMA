@@ -1,6 +1,0 @@
-:root{--forest:#19382c;--forest-dark:#10271c;--wine:#862e3b;--gold:#d9b56d;--ivory:#f5ebdd;--winter:#23374d;}
-.game-hud-pill{display:flex;align-items:center;justify-content:center;gap:.45em;background:linear-gradient(160deg,#254334,#10241b);border:2px solid var(--gold);border-radius:999px;color:var(--ivory);font-weight:700;box-shadow:inset 0 0 0 2px #ffffff0a,0 3px 8px #0005;padding:.45em .8em;}
-.game-hud-pill img,.game-icon-button img{width:1.2em;height:1.2em;object-fit:contain;}
-.game-icon-button{display:grid;place-items:center;background:linear-gradient(#294134,#10241b);border:2px solid var(--gold);border-radius:50%;color:var(--ivory);width:2.7em;height:2.7em;cursor:pointer;box-shadow:0 3px 8px #0005;}
-.game-icon-button:hover{filter:brightness(1.25)}
-.game-action{background:linear-gradient(#a3343a,#671620);border:2px solid var(--gold);color:var(--ivory);border-radius:999px;padding:.7em 1.6em;font-size:1em;font-weight:700;cursor:pointer;}

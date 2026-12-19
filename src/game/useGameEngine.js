@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import rockUrl from '@ak-game/game/rock.png'
+import sackUrl from '@ak-game/christmas/decor/seed-sack.png'
+import lanternUrl from '@ak-game/christmas/decor/lantern.png'
+import wallUrl from '@ak-game/christmas/decor/stone-wall.png'
 import { getSeasonalTheme } from './seasonalThemes'
 import {
   GAMEPLAY_CONFIG,
   GAME_CONFIG,
+  HAZARD_TYPES,
   chooseItemType,
   discountForCompletedLevel,
   levelConfig,
@@ -17,27 +21,36 @@ function srcForType(type, theme) {
   if (type === 'gift') return assets.gift
   if (type === 'heart') return assets.heart
   if (type === 'rock') return rockUrl
+  if (type === 'sack') return sackUrl
+  if (type === 'lantern') return lanternUrl
   if (type === 'slow') return assets.icons.timer
   return assets.blackSeed
 }
 
-function createItem(arenaWidth, level, hearts, goldenRush, existingItems) {
-  let type = chooseItemType(Math.random, level, hearts, goldenRush)
-  const config = GAMEPLAY_CONFIG.items[type]
-  const margin = arenaWidth * GAMEPLAY_CONFIG.spawnMarginRatio
-  const range = Math.max(1, arenaWidth - config.size - margin * 2)
-  let x = margin + Math.random() * range
-  if (type === 'rock' && existingItems.some((item) => item.type === 'rock' && item.y < 250 && Math.abs(item.x - x) < 125)) {
-    type = 'black'
-  }
-  // On narrow screens, choose the clearest open lane when items are falling together.
+function playableBounds(arenaWidth, level) {
+  const ratio = Math.min(1, Math.max(0.45, levelConfig(level).playableWidthRatio ?? 1))
+  const playable = arenaWidth * ratio
+  const inset = Math.max(0, (arenaWidth - playable) / 2)
+  return { inset, playable, right: arenaWidth - inset }
+}
+
+function createItem(arenaWidth, level, hearts, goldenRush, existingItems, forceHazard = false) {
+  let type = chooseItemType(Math.random, level, hearts, goldenRush, forceHazard)
+  const bounds = playableBounds(arenaWidth, level)
+  const margin = Math.max(arenaWidth * GAMEPLAY_CONFIG.spawnMarginRatio * 0.35, 8)
+  const left = bounds.inset + margin
+  // Prefer open lanes; never demote a hazard to a seed (that caused easy seed-only runs).
   let bestPenalty = Infinity
-  for (let attempt = 0; attempt < 7; attempt += 1) {
-    const candidate = attempt === 0 ? x : margin + Math.random() * range
+  let x = left
+  const finalConfig = GAMEPLAY_CONFIG.items[type]
+  const finalRange = Math.max(1, bounds.playable - finalConfig.size - margin * 2)
+  const gapNeed = HAZARD_TYPES.has(type) ? Math.max(GAMEPLAY_CONFIG.minimumItemLaneGap, 118) : GAMEPLAY_CONFIG.minimumItemLaneGap
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const candidate = left + Math.random() * finalRange
     const penalty = existingItems.reduce((sum, item) => {
-      if (Math.abs(item.y + config.size) > 230) return sum
-      const horizontalGap = Math.max(0, Math.abs(item.x - candidate) - (item.size + config.size) / 2)
-      return sum + Math.max(0, GAMEPLAY_CONFIG.minimumItemLaneGap - horizontalGap)
+      if (Math.abs(item.y + finalConfig.size) > 230) return sum
+      const horizontalGap = Math.max(0, Math.abs(item.x - candidate) - (item.size + finalConfig.size) / 2)
+      return sum + Math.max(0, gapNeed - horizontalGap)
     }, 0)
     if (penalty < bestPenalty) {
       bestPenalty = penalty
@@ -45,7 +58,7 @@ function createItem(arenaWidth, level, hearts, goldenRush, existingItems) {
     }
     if (penalty === 0) break
   }
-  return { id: `item-${++itemSeq}-${Date.now()}`, type, x, y: -config.size, size: config.size, collected: false, missed: false }
+  return { id: `item-${++itemSeq}-${Date.now()}`, type, x, y: -finalConfig.size, size: finalConfig.size, collected: false, missed: false }
 }
 
 export function useGameEngine({ enabled, audioRef, onComplete, themeId = 'default' }) {
@@ -65,7 +78,7 @@ export function useGameEngine({ enabled, audioRef, onComplete, themeId = 'defaul
   const itemElsRef = useRef(new Map())
   const hudAccRef = useRef(0)
 
-  const [hud, setHud] = useState({ score: 0, stageScore: 0, hearts: GAMEPLAY_CONFIG.maxLives, level: 1, discount: 0, timeLeft: levelConfig(1).durationSeconds, elapsedTime: 0, paused: false, hitFlash: false, floats: [], combo: 0, goldenRush: false, slowMotion: false, stageOutcome: null })
+  const [hud, setHud] = useState({ score: 0, stageScore: 0, hearts: GAMEPLAY_CONFIG.maxLives, level: 1, discount: 0, timeLeft: levelConfig(1).durationSeconds, elapsedTime: 0, paused: false, hitFlash: false, floats: [], combo: 0, goldenRush: false, slowMotion: false, stageOutcome: null, wallInset: 0 })
 
   useEffect(() => {
     onCompleteRef.current = onComplete
@@ -86,8 +99,9 @@ export function useGameEngine({ enabled, audioRef, onComplete, themeId = 'defaul
     setHud((prev) => {
       const goldenRush = Boolean(snap.goldenRushUntil && snap.goldenRushUntil > performance.now())
       const slowMotion = Boolean(snap.slowUntil && snap.slowUntil > performance.now())
-      if (!force && prev.score === snap.score && prev.stageScore === snap.stageScore && prev.hearts === snap.hearts && prev.level === snap.level && prev.discount === snap.discount && Math.ceil(prev.timeLeft) === Math.ceil(snap.timeLeft) && Math.floor(prev.elapsedTime) === Math.floor(snap.elapsedTime) && prev.paused === snap.paused && prev.hitFlash === snap.hitFlash && prev.floats.length === snap.floats.length && prev.combo === snap.combo && prev.goldenRush === goldenRush && prev.slowMotion === slowMotion && prev.stageOutcome === snap.stageOutcome) return prev
-      return { score: snap.score, stageScore: snap.stageScore, hearts: snap.hearts, level: snap.level, discount: snap.discount, timeLeft: snap.timeLeft, elapsedTime: snap.elapsedTime, paused: snap.paused, hitFlash: snap.hitFlash, floats: snap.floats.slice(), combo: snap.combo, goldenRush, slowMotion, stageOutcome: snap.stageOutcome }
+      const wallInset = snap.wallInset || 0
+      if (!force && prev.score === snap.score && prev.stageScore === snap.stageScore && prev.hearts === snap.hearts && prev.level === snap.level && prev.discount === snap.discount && Math.ceil(prev.timeLeft) === Math.ceil(snap.timeLeft) && Math.floor(prev.elapsedTime) === Math.floor(snap.elapsedTime) && prev.paused === snap.paused && prev.hitFlash === snap.hitFlash && prev.floats.length === snap.floats.length && prev.combo === snap.combo && prev.goldenRush === goldenRush && prev.slowMotion === slowMotion && prev.stageOutcome === snap.stageOutcome && prev.wallInset === wallInset) return prev
+      return { score: snap.score, stageScore: snap.stageScore, hearts: snap.hearts, level: snap.level, discount: snap.discount, timeLeft: snap.timeLeft, elapsedTime: snap.elapsedTime, paused: snap.paused, hitFlash: snap.hitFlash, floats: snap.floats.slice(), combo: snap.combo, goldenRush, slowMotion, stageOutcome: snap.stageOutcome, wallInset }
     })
   }, [])
 
@@ -151,12 +165,27 @@ export function useGameEngine({ enabled, audioRef, onComplete, themeId = 'defaul
     const playerH = playerW * GAMEPLAY_CONFIG.playerHeightRatio
     const groundY = height * GAMEPLAY_CONFIG.groundLineRatio
 
-    let vx = Number(keysRef.current.right) - Number(keysRef.current.left)
-    if (pointerXRef.current != null) {
-      const delta = pointerXRef.current - playerW / 2 - snap.playerX
-      vx = Math.abs(delta) > 6 ? Math.sign(delta) : 0
+    const bounds = playableBounds(width, snap.level)
+    snap.wallInset = bounds.inset
+    const minX = bounds.inset + 4
+    const maxX = Math.max(minX, bounds.right - playerW - 4)
+    const keyVx = Number(keysRef.current.right) - Number(keysRef.current.left)
+    let vx = keyVx
+    // Keyboard wins while held. Touch/pointer chases the finger smoothly (no sticky click hijack).
+    if (keyVx === 0 && pointerXRef.current != null) {
+      const target = Math.max(minX, Math.min(maxX, pointerXRef.current - playerW / 2))
+      const delta = target - snap.playerX
+      if (Math.abs(delta) > 2) {
+        const maxStep = GAMEPLAY_CONFIG.playerSpeed * (GAMEPLAY_CONFIG.playerPointerBoost || 1) * dt
+        snap.playerX += Math.sign(delta) * Math.min(Math.abs(delta), maxStep)
+        vx = Math.sign(delta)
+      } else {
+        vx = 0
+      }
+    } else {
+      snap.playerX += keyVx * GAMEPLAY_CONFIG.playerSpeed * dt
     }
-    snap.playerX = Math.max(8, Math.min(width - playerW - 8, snap.playerX + vx * GAMEPLAY_CONFIG.playerSpeed * dt))
+    snap.playerX = Math.max(minX, Math.min(maxX, snap.playerX))
     if (vx) snap.facing = vx > 0 ? 1 : -1
     const playerEl = playerElRef.current
     if (playerEl) {
@@ -164,7 +193,8 @@ export function useGameEngine({ enabled, audioRef, onComplete, themeId = 'defaul
       playerEl.style.top = `${groundY - playerH}px`
       playerEl.style.width = `${playerW}px`
       playerEl.style.height = `${playerH}px`
-      playerEl.style.transform = `scaleX(${snap.facing < 0 ? -1 : 1})`
+      // Facing on CSS var so bounce animation (translate) never fights scaleX.
+      playerEl.style.setProperty('--facing', snap.facing < 0 ? '-1' : '1')
       playerEl.classList.toggle('is-moving', vx !== 0)
     }
 
@@ -187,7 +217,18 @@ export function useGameEngine({ enabled, audioRef, onComplete, themeId = 'defaul
         snap.goldenRushUntil = now + GAMEPLAY_CONFIG.goldenRush.durationMs
         audioRef?.current?.playGoldenRush?.()
       }
-      snap.items.push(createItem(width, snap.level, snap.hearts, Boolean(snap.goldenRushUntil), snap.items))
+      const maxSafe = levelConfig(snap.level).maxSafeSpawns ?? GAMEPLAY_CONFIG.maxSafeSpawns
+      const forceHazard = (snap.safeSpawnStreak || 0) >= maxSafe
+      const spawned = createItem(
+        width,
+        snap.level,
+        snap.hearts,
+        Boolean(snap.goldenRushUntil),
+        snap.items,
+        forceHazard,
+      )
+      snap.safeSpawnStreak = HAZARD_TYPES.has(spawned.type) ? 0 : (snap.safeSpawnStreak || 0) + 1
+      snap.items.push(spawned)
     }
 
     const hb = GAMEPLAY_CONFIG.basketHitbox
@@ -219,9 +260,12 @@ export function useGameEngine({ enabled, audioRef, onComplete, themeId = 'defaul
           }
         } else if (rule.collision === 'restore-life') {
           snap.combo = 0
-          snap.hearts = Math.min(GAMEPLAY_CONFIG.maxLives, snap.hearts + 1)
-          audioRef?.current?.playHeart?.()
-          bornFloats.push({ id: `f-${item.id}`, x: basket.x + basket.w / 2, y: basket.y, text: '+1 ♥', born: now })
+          // Lives are shared across all 3 levels — no mid-run restores.
+          if (GAMEPLAY_CONFIG.allowLifeRestore) {
+            snap.hearts = Math.min(GAMEPLAY_CONFIG.maxLives, snap.hearts + 1)
+            audioRef?.current?.playHeart?.()
+            bornFloats.push({ id: `f-${item.id}`, x: basket.x + basket.w / 2, y: basket.y, text: '+1 ♥', born: now })
+          }
         } else if (rule.collision === 'slow-motion') {
           snap.combo = 0
           snap.slowUntil = now + GAMEPLAY_CONFIG.slowMotion.durationMs
@@ -305,13 +349,14 @@ export function useGameEngine({ enabled, audioRef, onComplete, themeId = 'defaul
     const height = arena?.getBoundingClientRect().height || window.innerHeight
     const playerW = Math.max(80, Math.min(250, width * GAMEPLAY_CONFIG.playerWidthRatio))
     const playerH = playerW * GAMEPLAY_CONFIG.playerHeightRatio
+    const startBounds = playableBounds(width, 1)
     const snap = {
       started: true, paused: false, score: 0, stageScore: 0, hearts: GAMEPLAY_CONFIG.maxLives,
       level: 1, discount: 0, timeLeft: levelConfig(1).durationSeconds, elapsedTime: 0, levelElapsed: 0,
       playerX: width / 2 - playerW / 2, facing: 1, moving: false, hitFlash: false,
       hitFlashUntil: 0, invulnerableUntil: 0, floats: [], items: [], combo: 0,
       completedLevels: [], levelScores: [], goldenRushUsed: false, goldenRushUntil: 0, slowUntil: 0,
-      stageOutcome: null,
+      stageOutcome: null, wallInset: startBounds.inset, safeSpawnStreak: 0,
     }
     completedRef.current = false
     spawnAccRef.current = 0
@@ -342,6 +387,8 @@ export function useGameEngine({ enabled, audioRef, onComplete, themeId = 'defaul
     snap.stageOutcome = null
     snap.paused = false
     spawnAccRef.current = 0
+    snap.safeSpawnStreak = 0
+    // Keep remaining hearts — 3 lives cover the full 3-level run.
     snap.items = []
     clearItemEls()
     publishHud(snap, true)
@@ -360,17 +407,35 @@ export function useGameEngine({ enabled, audioRef, onComplete, themeId = 'defaul
   useEffect(() => {
     if (!enabled) return undefined
     function onKeyDown(event) {
-      if (event.key === 'ArrowLeft' || event.key === 'a' || event.key === 'A') { keysRef.current.left = true; event.preventDefault() }
-      if (event.key === 'ArrowRight' || event.key === 'd' || event.key === 'D') { keysRef.current.right = true; event.preventDefault() }
+      if (event.key === 'ArrowLeft' || event.key === 'a' || event.key === 'A') {
+        keysRef.current.left = true
+        pointerXRef.current = null
+        event.preventDefault()
+      }
+      if (event.key === 'ArrowRight' || event.key === 'd' || event.key === 'D') {
+        keysRef.current.right = true
+        pointerXRef.current = null
+        event.preventDefault()
+      }
       if (event.key === ' ' || event.key === 'Escape' || event.key === 'p' || event.key === 'P') { event.preventDefault(); togglePause() }
     }
     function onKeyUp(event) {
       if (event.key === 'ArrowLeft' || event.key === 'a' || event.key === 'A') keysRef.current.left = false
       if (event.key === 'ArrowRight' || event.key === 'd' || event.key === 'D') keysRef.current.right = false
     }
+    function clearKeys() {
+      keysRef.current.left = false
+      keysRef.current.right = false
+      pointerXRef.current = null
+    }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
-    return () => { window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp) }
+    window.addEventListener('blur', clearKeys)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', clearKeys)
+    }
   }, [enabled, togglePause])
 
   useEffect(() => () => {

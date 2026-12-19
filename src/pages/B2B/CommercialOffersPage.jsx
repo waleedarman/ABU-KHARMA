@@ -6,7 +6,12 @@ import { formatDay, money, statusLabel } from './b2bFormat'
 import './CommercialOrderDetail.css'
 
 function latestOffer(order) {
-  return (order.offers || []).find((offer) => offer.version === order.currentOfferVersion && offer.status !== 'draft') || null
+  const offers = (order.offers || []).filter((offer) => offer.status !== 'draft')
+  const version = Number(order.currentOfferVersion) || 0
+  return offers.find((offer) => offer.version === version)
+    || [...offers].reverse().find((offer) => ['sent', 'accepted'].includes(offer.status))
+    || offers[offers.length - 1]
+    || null
 }
 
 function CommercialOffersPage() {

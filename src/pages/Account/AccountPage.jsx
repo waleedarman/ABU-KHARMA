@@ -18,21 +18,23 @@ import {
   ShoppingBag,
   Star,
   UserRound,
+  Users,
   WalletCards,
   X,
 } from 'lucide-react'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { useAuthReady } from '../../auth/useAuthReady'
-import { AuthService, GameService, LoyaltyService, OrderService, formatEuro } from '../../services'
+import { AuthService, GameService, LoyaltyService, OrderService, ReferralService, formatEuro } from '../../services'
 import { isValidPhone } from '../../auth/validation'
 import { updateCustomerProfile } from './customerProfileStore'
+import ReferFriendPanel from './ReferFriendPanel'
 import '../Shop/ShopTheme.css'
 import '../Shop/CartAccount.css'
 import './AccountPage.css'
 
 const accountCopy = {
   de: {
-    overview: 'Übersicht', orders: 'Bestellungen', rewards: 'Prämien & Treue', settings: 'Einstellungen',
+    overview: 'Übersicht', orders: 'Bestellungen', rewards: 'Prämien & Treue', refer: 'Freund werben', settings: 'Einstellungen',
     orderRef: 'Bestellnummer', date: 'Datum', total: 'Gesamt', status: 'Status', actions: 'Aktionen', details: 'Details ansehen',
     noOrders: 'Sie haben noch keine Bestellungen aufgegeben.', browse: 'Produkte entdecken', recent: 'Letzte Bestellungen',
     allOrders: 'Alle Bestellungen', loyalty: 'Treueprogramm', progress: 'Treuefortschritt', stamps: 'Stempel', nextReward: 'Bis zur Gratisflasche',
@@ -45,11 +47,11 @@ const accountCopy = {
     redeemed: 'Eingelöst', welcomeGame: 'Willkommensspiel', notPlayed: 'Noch nicht gespielt', play: 'Jetzt spielen',
     alreadyPlayed: 'Der Versuch für dieses Konto wurde bereits genutzt.', firstPurchaseOnly: 'Das Spiel ist vor dem ersten Einkauf verfügbar.',
     gameDisabled: 'Das Spiel ist derzeit nicht verfügbar.', availableDiscount: 'Rabatt verfügbar', digitalCard: 'Digitale Treuekarte', openCard: 'Karte öffnen',
-    units: 'Punkte', preparing: 'Wird vorbereitet', shipped: 'Versendet', delivering: 'In Zustellung', delivered: 'Zugestellt', cancelled: 'Storniert', returned: 'Retourniert',
-    received: 'Eingegangen', confirmed: 'Bestätigt', unknownStatus: 'Status aktualisiert', cycle: 'Treuezyklus {cycle}',
+    units: 'Punkte', preparing: 'In Vorbereitung', shipped: 'Abholbereit', delivering: 'In Zustellung', delivered: 'Zugestellt', cancelled: 'Storniert', returned: 'Retourniert',
+    received: 'Neue Bestellung', confirmed: 'Bestätigt', unknownStatus: 'Status aktualisiert', cycle: 'Treuezyklus {cycle}', preorder: 'Vorbestellung (nächste Lieferung)',
   },
   en: {
-    overview: 'Overview', orders: 'Orders', rewards: 'Rewards & Loyalty', settings: 'Settings',
+    overview: 'Overview', orders: 'Orders', rewards: 'Rewards & Loyalty', refer: 'Refer a Friend', settings: 'Settings',
     orderRef: 'Order reference', date: 'Date', total: 'Total', status: 'Status', actions: 'Actions', details: 'View details',
     noOrders: 'You haven’t placed an order yet.', browse: 'Browse products', recent: 'Recent orders',
     allOrders: 'All orders', loyalty: 'Loyalty programme', progress: 'Loyalty progress', stamps: 'stamps', nextReward: 'Until a free bottle',
@@ -62,11 +64,11 @@ const accountCopy = {
     redeemed: 'Redeemed', welcomeGame: 'Welcome game', notPlayed: 'Not played yet', play: 'Play now',
     alreadyPlayed: 'The attempt for this account has already been used.', firstPurchaseOnly: 'The game is available before your first purchase.',
     gameDisabled: 'The game is currently unavailable.', availableDiscount: 'Discount available', digitalCard: 'Digital loyalty card', openCard: 'Open card',
-    units: 'stamps', preparing: 'Preparing', shipped: 'Shipped', delivering: 'Out for delivery', delivered: 'Delivered', cancelled: 'Cancelled', returned: 'Returned',
-    received: 'Received', confirmed: 'Confirmed', unknownStatus: 'Status updated', cycle: 'Loyalty cycle {cycle}',
+    units: 'stamps', preparing: 'Preparing', shipped: 'Ready for pickup', delivering: 'Out for delivery', delivered: 'Delivered', cancelled: 'Cancelled', returned: 'Returned',
+    received: 'New order', confirmed: 'Confirmed', unknownStatus: 'Status updated', cycle: 'Loyalty cycle {cycle}', preorder: 'Pre-order (next shipment)',
   },
   ar: {
-    overview: 'نظرة عامة', orders: 'الطلبات', rewards: 'المكافآت والولاء', settings: 'الإعدادات',
+    overview: 'نظرة عامة', orders: 'الطلبات', rewards: 'المكافآت والولاء', refer: 'ادعُ صديقًا', settings: 'الإعدادات',
     orderRef: 'رقم الطلب', date: 'التاريخ', total: 'الإجمالي', status: 'الحالة', actions: 'الإجراءات', details: 'عرض التفاصيل',
     noOrders: 'لم تقم بأي طلب بعد.', browse: 'تصفح المنتجات', recent: 'أحدث الطلبات',
     allOrders: 'كل الطلبات', loyalty: 'برنامج الولاء', progress: 'تقدم الولاء', stamps: 'طوابع', nextReward: 'حتى الزجاجة المجانية',
@@ -79,8 +81,8 @@ const accountCopy = {
     redeemed: 'تم الاستبدال', welcomeGame: 'لعبة الترحيب', notPlayed: 'لم تُلعب بعد', play: 'العب الآن',
     alreadyPlayed: 'تم استخدام المحاولة المخصصة لهذا الحساب.', firstPurchaseOnly: 'اللعبة متاحة قبل أول عملية شراء.',
     gameDisabled: 'اللعبة غير متاحة حاليًا.', availableDiscount: 'خصم متاح', digitalCard: 'بطاقة الولاء الرقمية', openCard: 'فتح البطاقة',
-    units: 'طوابع', preparing: 'قيد التجهيز', shipped: 'تم الشحن', delivering: 'قيد التوصيل', delivered: 'تم التسليم', cancelled: 'ملغى', returned: 'مُعاد',
-    received: 'مستلم', confirmed: 'مؤكد', unknownStatus: 'تم تحديث الحالة', cycle: 'دورة الولاء {cycle}',
+    units: 'طوابع', preparing: 'قيد التجهيز', shipped: 'جاهز للاستلام', delivering: 'قيد التوصيل', delivered: 'تم التسليم', cancelled: 'ملغى', returned: 'مُعاد',
+    received: 'طلب جديد', confirmed: 'مؤكد', unknownStatus: 'تم تحديث الحالة', cycle: 'دورة الولاء {cycle}', preorder: 'حجز مسبق (الشحنة القادمة)',
   },
 }
 
@@ -89,14 +91,14 @@ const ORDER_STATUS_TEXT = {
   zustellung: 'delivering', zugestellt: 'delivered', storniert: 'cancelled', retoure: 'returned',
 }
 
-const tabIcons = { overview: UserRound, orders: Package, rewards: Award, settings: Settings }
+const tabIcons = { overview: UserRound, orders: Package, rewards: Award, refer: Users, settings: Settings }
 
 function AccountPage() {
   const { t, tf, isRtl, lang, setLang, formatDate } = useLanguage()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const tabParam = params.get('tab') || 'overview'
-  const tab = ['overview', 'orders', 'rewards', 'settings'].includes(tabParam) ? tabParam : 'overview'
+  const tab = ['overview', 'orders', 'rewards', 'refer', 'settings'].includes(tabParam) ? tabParam : 'overview'
   const { ready, isB2C } = useAuthReady()
   const loggedIn = isB2C
   const user = AuthService.getCurrentUser()
@@ -114,24 +116,29 @@ function AccountPage() {
   const loyaltyCfg = LoyaltyService.getConfig()
   const tabs = [
     { id: 'overview', label: copy.overview }, { id: 'orders', label: copy.orders },
-    { id: 'rewards', label: copy.rewards }, { id: 'settings', label: copy.settings },
+    { id: 'rewards', label: copy.rewards }, { id: 'refer', label: copy.refer },
+    { id: 'settings', label: copy.settings },
   ]
 
   useEffect(() => {
     if (!ready || !loggedIn) return undefined
     let active = true
+    let requestId = 0
     async function load() {
+      const current = ++requestId
       const [nextOrders, nextGame, eligibility, nextLoyalty] = await Promise.all([
         OrderService.listForCustomer(),
         GameService.getState(),
         GameService.isEligibleToPlay(),
         LoyaltyService.getStateAsync(),
       ])
-      if (!active) return
-      setOrders(nextOrders)
+      if (!active || current !== requestId) return
+      // Never wipe a visible list with a late empty race result.
+      setOrders((prev) => (Array.isArray(nextOrders) ? nextOrders : prev))
       setGame(nextGame)
       setGameEligibility(eligibility)
       setLoyalty(nextLoyalty)
+      ReferralService.ensureAccount().then(() => ReferralService.applyPendingCode()).catch(() => {})
     }
     load()
     const unsubscribe = OrderService.subscribe(load)
@@ -139,7 +146,21 @@ function AccountPage() {
   }, [ready, loggedIn])
 
   if (!ready) return <main className="ak-account" aria-busy="true" />
-  if (!loggedIn) return <Navigate to="/anmelden" replace state={{ next: '/konto' }} />
+  if (!loggedIn) {
+    const wantsRefer = tabParam === 'refer' || params.get('share') === '1'
+    if (wantsRefer) ReferralService.markOpenShareAfterAuth()
+    return (
+      <Navigate
+        to="/anmelden"
+        replace
+        state={{
+          accountHint: 'b2c',
+          next: wantsRefer ? ReferralService.inviteLoginNext() : '/konto',
+          openReferShare: wantsRefer,
+        }}
+      />
+    )
+  }
 
   function setTab(next) {
     setNotice('')
@@ -157,16 +178,19 @@ function AccountPage() {
     ? loyalty.rewards?.discountRedeemed ? t.accountRewardRedeemed : t.accountRewardAvailable
     : tf('accountRewardFromStamps', { n: loyaltyCfg.discountMilestone })
 
-  function orderStatus(status) {
+  function orderStatus(status, order) {
+    if (order?.rewards?.preorder || order?.rewards?.fulfillment === 'preorder') {
+      return copy.preorder || copy.received
+    }
     const key = ORDER_STATUS_TEXT[status]
     return key ? copy[key] : status || copy.unknownStatus
   }
 
-  function saveProfile(event) {
+  async function saveProfile(event) {
     event.preventDefault()
     if (!profileForm.firstName.trim() || !profileForm.lastName.trim()) { setProfileError(copy.required); return }
     if (profileForm.phone.trim() && !isValidPhone(profileForm.phone)) { setProfileError(copy.invalidPhone); return }
-    const result = updateCustomerProfile(profileForm)
+    const result = await updateCustomerProfile(profileForm)
     if (!result.ok) { setProfileError(copy.saveError); return }
     setNotice(copy.saved)
     setProfileError('')
@@ -180,7 +204,7 @@ function AccountPage() {
       <td className="ak-account-page__order-ref">{order.reference || order.id}</td>
       <td>{formatDate(order.createdAt, { day: '2-digit', month: 'short', year: 'numeric' })}</td>
       <td className="ak-account-page__amount">{order.totalLabel || formatEuro(order.totalValue)}</td>
-      <td><span className={`ak-account-page__status ak-account-page__status--${order.status === 'zugestellt' ? 'done' : order.status === 'storniert' || order.status === 'retoure' ? 'cancelled' : order.status === 'versendet' || order.status === 'zustellung' ? 'shipped' : 'waiting'}`}>{orderStatus(order.status)}</span></td>
+      <td><span className={`ak-account-page__status ak-account-page__status--${order.status === 'zugestellt' ? 'done' : order.status === 'storniert' || order.status === 'retoure' ? 'cancelled' : order.status === 'versendet' || order.status === 'zustellung' || order.status === 'vorbereitung' ? 'shipped' : 'waiting'}`}>{orderStatus(order.status, order)}</span></td>
       <td><Link className="ak-account-page__details" to={`/bestellung/verfolgen/${order.id}`}>{copy.details}<ChevronRight size={15} /></Link></td>
     </tr>)}</tbody></table></div> : <div className="ak-account-page__empty"><span><ShoppingBag size={25} /></span><h3>{copy.noOrders}</h3><Link className="ak-account-page__button ak-account-page__button--outline" to="/shop">{copy.browse}</Link></div>
   }
@@ -246,6 +270,12 @@ function AccountPage() {
           </div>
           <div className="ak-account-page__reward-actions"><Link className="ak-account-page__button" to="/treueprogramm"><WalletCards size={17} />{t.accountViewDigitalCard}</Link>{gameEligibility.ok && !game?.completed ? <Link className="ak-account-page__button ak-account-page__button--outline" to="/willkommensspiel"><Star size={17} />{t.accountPlayNow}</Link> : null}</div>
         </section> : null}
+
+        {tab === 'refer' ? (
+          <section className="ak-account-page__panel" role="tabpanel">
+            <ReferFriendPanel />
+          </section>
+        ) : null}
 
         {tab === 'settings' ? <section className="ak-account-page__settings" role="tabpanel">
           <div className="ak-account-page__section-heading"><div><p>{copy.settings}</p><h2>{t.accountSettingsTitle}</h2></div>{!editing ? <button className="ak-account-page__button ak-account-page__button--outline" type="button" onClick={() => { setProfileForm({ firstName: user?.firstName || '', lastName: user?.lastName || '', phone: user?.phone || '' }); setProfileError(''); setEditing(true); setNotice('') }}><Pencil size={16} />{copy.edit}</button> : null}</div>

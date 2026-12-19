@@ -221,16 +221,14 @@ export const CommercialLeadService = {
 
   async adminSetSampleStatus(id, status, { actor = 'admin' } = {}) {
     if (import.meta.env.VITE_SUPABASE_URL) {
-      const result = await updateLeadStatus(id, status, actor)
-      if (result.ok) return result
+      return updateLeadStatus(id, status, actor)
     }
     return patchLead('businessSamples', id, status, actor)
   },
 
   async adminSetQuotationStatus(id, status, { actor = 'admin' } = {}) {
     if (import.meta.env.VITE_SUPABASE_URL) {
-      const result = await updateLeadStatus(id, status, actor)
-      if (result.ok) return result
+      return updateLeadStatus(id, status, actor)
     }
     return patchLead('businessQuotations', id, status, actor)
   },

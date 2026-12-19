@@ -1,11 +1,14 @@
 import { PLATFORM } from './platformConfig'
 import { isValidGermanPostalCode } from './AddressService'
+import { isValidPhone } from '../auth/validation'
 import { CartService, formatEuro } from './CartService'
 import { GameService } from './GameService'
 import { InventoryService } from './InventoryService'
 import { LoyaltyService } from './LoyaltyService'
 import { OrderService } from './OrderService'
 import { RewardService } from './RewardService'
+import { ReferralService } from './ReferralService'
+import { AbandonedCartService } from './AbandonedCartService'
 import { getSizeById, PRODUCT_SIZES } from '../data/products'
 import { AuthService } from './AuthService'
 import { ProductService } from './ProductService'
@@ -36,7 +39,13 @@ export const CheckoutService = {
     // House number may be embedded in street (simplified DE checkout)
     if (!address?.city?.trim()) errors.city = 'required'
     if (!isValidGermanPostalCode(address?.postalCode)) errors.postalCode = 'postal'
-    if (address?.country && address.country !== 'DE') errors.country = 'country'
+    if (!String(address?.phone || '').trim()) errors.phone = 'required'
+    else if (!isValidPhone(address.phone)) errors.phone = 'phone'
+    // B2C ships inside Germany only — reject anything else, default missing to DE upstream.
+    const country = String(address?.country || 'DE').trim().toUpperCase()
+    if (country !== 'DE' && country !== 'DEUTSCHLAND' && country !== 'GERMANY') {
+      errors.country = 'country'
+    }
     return { ok: Object.keys(errors).length === 0, errors }
   },
 
@@ -93,16 +102,38 @@ export const CheckoutService = {
     return []
   },
 
-  async quote({ intent, deliveryMethodId, redeemFreeBottle = false }) {
+  async quote({
+    intent,
+    deliveryMethodId,
+    redeemFreeBottle = false,
+    applyGameDiscount = false,
+    couponCode = null,
+  }) {
     const lines = await this.buildLinesFromIntent(intent)
     const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0)
-    const welcomePercent = intent?.loyaltyReward ? 0 : await GameService.getApplicableDiscountPercent()
+    const availableGamePercent = intent?.loyaltyReward ? 0 : await GameService.getApplicableDiscountPercent()
+    const welcomePercent =
+      applyGameDiscount && availableGamePercent > 0 ? availableGamePercent : 0
     const loyaltyDiscount = intent?.loyaltyReward ? null : await LoyaltyService.getApplicableDiscountReward()
+
+    let promoCoupon = null
+    const code = String(couponCode || '').trim()
+    if (code) {
+      const validated = await ReferralService.validateCoupon(code)
+      if (validated?.ok) promoCoupon = validated
+    }
+
+    const promoUnitPrice = lines
+      .filter((line) => !line.loyaltyReward && Number(line.unitPrice) > 0)
+      .reduce((max, line) => Math.max(max, Number(line.unitPrice) || 0), 0)
+
     const rewards = RewardService.resolveCheckoutRewards({
       subtotal,
       welcomePercent,
       loyaltyDiscountPercent: loyaltyDiscount?.percent || 0,
       redeemFreeBottle: Boolean(redeemFreeBottle || intent?.loyaltyReward),
+      promoCoupon,
+      promoUnitPrice,
     })
     const delivery = OrderService.getDeliveryOption(deliveryMethodId || 'standard')
     const shippingCost = intent?.loyaltyReward ? 0 : delivery.cost
@@ -113,7 +144,13 @@ export const CheckoutService = {
       lines,
       subtotal,
       subtotalLabel: formatEuro(subtotal),
-      rewards,
+      rewards: {
+        ...rewards,
+        availableGamePercent,
+        applyGameDiscount: Boolean(applyGameDiscount && availableGamePercent > 0),
+        couponValid: Boolean(promoCoupon),
+        couponError: code && !promoCoupon ? 'invalid' : null,
+      },
       delivery,
       shippingCost,
       shippingCostLabel: formatEuro(shippingCost),
@@ -130,15 +167,16 @@ export const CheckoutService = {
     deliveryMethodId,
     paymentMethod = 'demo',
     redeemFreeBottle = false,
+    applyGameDiscount = false,
+    couponCode = null,
     idempotencyKey,
     guestEmail = null,
     termsAccepted = true,
     simulateFailure = false,
   }) {
     const isMember = AuthService.isB2CLoggedIn()
-    const remoteShop = Boolean(import.meta.env.VITE_SUPABASE_URL)
-    // Live Supabase shop: guests cannot place orders (must persist under auth.uid()).
-    const guest = !remoteShop && !isMember && Boolean(guestEmail)
+    // Guest checkout allowed for normal orders; referral rewards never apply to guests.
+    const guest = !isMember && Boolean(guestEmail)
 
     if (!isMember && !guest) return { ok: false, reason: 'auth' }
     if (guest && (intent?.loyaltyReward || redeemFreeBottle)) {
@@ -162,9 +200,27 @@ export const CheckoutService = {
     if (paymentMethod === 'demo-fail' || simulateFailure) return { ok: false, reason: 'payment-failed' }
     if (paymentMethod !== 'demo') return { ok: false, reason: 'payment' }
 
-    const quote = await this.quote({ intent, deliveryMethodId, redeemFreeBottle })
+    const quote = await this.quote({
+      intent,
+      deliveryMethodId,
+      redeemFreeBottle,
+      applyGameDiscount,
+      couponCode,
+    })
     if (!quote.lines.length) return { ok: false, reason: 'empty' }
     if (!quote.stockOk) return { ok: false, reason: 'inventory' }
+    if (couponCode && !quote.rewards.couponValid) return { ok: false, reason: 'coupon' }
+
+    const freePromo = (quote.rewards.applied || []).find((a) => a.type === 'referral-free-product')
+    if (freePromo?.productId) {
+      const avail = await InventoryService.getAvailability(
+        freePromo.productId,
+        freePromo.sizeId || '250',
+        1,
+        'de',
+      )
+      if (!avail.ok) return { ok: false, reason: 'inventory' }
+    }
 
     if (isMember && (intent?.loyaltyReward || redeemFreeBottle)) {
       const reserved = await LoyaltyService.reserveFreeBottle()
@@ -233,7 +289,14 @@ export const CheckoutService = {
     if (isMember && (intent?.loyaltyReward || redeemFreeBottle)) {
       await LoyaltyService.confirmFreeBottleRedemption(created.order.id)
     }
+    const promoApplied = (quote.rewards.applied || []).find(
+      (a) => a.type === 'promo-coupon' || a.type === 'referral-free-product',
+    )
+    if (isMember && promoApplied?.code) {
+      await ReferralService.markCouponUsed(promoApplied.code, created.order.id)
+    }
     if (intent?.fromCart) {
+      await AbandonedCartService.markRecovered(created.order.id)
       CartService.clear()
     }
 

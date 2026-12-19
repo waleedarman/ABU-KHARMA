@@ -7,15 +7,16 @@ import PasswordField from './components/PasswordField'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { getAccountType, mockAuth, signOut } from '../../auth/mockAuth'
 import { isValidEmail } from '../../auth/validation'
-import { AuthService, GameService } from '../../services'
+import { AuthService, GameService, ReferralService } from '../../services'
 
 function mapAuthError(code, t) {
   if (code === 'INVALID_CREDENTIALS') return t.invalidCredentials
+  if (code === 'EMAIL_NOT_CONFIRMED') return t.emailNotConfirmed
   if (code === 'GOOGLE_NOT_CONFIGURED') return t.googleNotConfigured
   return t.genericError
 }
 
-function resolveNextAfterLogin({ user, nextPath, pending, eligible }) {
+function resolveNextAfterLogin({ user, nextPath, pending, eligible, openReferShare }) {
   const type = user?.accountType || getAccountType()
 
   if (type === 'b2b') {
@@ -24,6 +25,10 @@ function resolveNextAfterLogin({ user, nextPath, pending, eligible }) {
     }
     if (nextPath?.startsWith('/unternehmen')) return { path: nextPath }
     return { path: '/unternehmen' }
+  }
+
+  if (openReferShare) {
+    return { path: ReferralService.inviteLoginNext() }
   }
 
   if (pending?.checkout) {
@@ -44,10 +49,16 @@ function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const nextPath = typeof location.state?.next === 'string' ? location.state.next : null
+  const openReferShare = Boolean(location.state?.openReferShare) || String(nextPath || '').includes('share=1')
   const accountHint = location.state?.accountHint === 'b2b' || location.state?.accountHint === 'b2c'
     ? location.state.accountHint
     : null
   const businessLogin = accountHint === 'b2b'
+
+  useEffect(() => {
+    ReferralService.captureFromSearch(typeof window !== 'undefined' ? window.location.search : '')
+    if (openReferShare) ReferralService.markOpenShareAfterAuth()
+  }, [openReferShare])
 
   useEffect(() => {
     if (!location.state?.intent) return
@@ -61,6 +72,9 @@ function LoginPage() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState(
+    typeof location.state?.notice === 'string' ? location.state.notice : '',
+  )
   const [fieldErrors, setFieldErrors] = useState({})
 
   async function handleSubmit(event) {
@@ -81,12 +95,13 @@ function LoginPage() {
         return
       }
       const pending = AuthService.peekPendingIntent()
-      const eligible =
-        user?.accountType === 'b2c' || getAccountType() === 'b2c'
-          ? await GameService.isEligibleToPlay()
-          : { ok: false }
+      const isB2c = user?.accountType === 'b2c' || getAccountType() === 'b2c'
+      if (isB2c) {
+        await ReferralService.applyPendingCode().catch(() => {})
+      }
+      const eligible = isB2c ? await GameService.isEligibleToPlay() : { ok: false }
 
-      if (eligible.ok && !pending?.checkout && (!nextPath || nextPath === '/unsere-geschichte')) {
+      if (eligible.ok && !pending?.checkout && !openReferShare && (!nextPath || nextPath === '/unsere-geschichte')) {
         try {
           sessionStorage.removeItem('abu-kharma-game-invite-dismissed')
         } catch {
@@ -94,8 +109,14 @@ function LoginPage() {
         }
       }
 
-      const dest = resolveNextAfterLogin({ user, nextPath, pending, eligible })
-      if (pending?.checkout || (nextPath && nextPath !== '/unsere-geschichte')) {
+      const dest = resolveNextAfterLogin({
+        user,
+        nextPath,
+        pending,
+        eligible,
+        openReferShare: openReferShare && isB2c,
+      })
+      if (pending?.checkout || (nextPath && nextPath !== '/unsere-geschichte') || openReferShare) {
         AuthService.consumePendingIntent()
       }
       navigate(dest.path, dest.state ? { state: dest.state } : undefined)
@@ -109,8 +130,9 @@ function LoginPage() {
   async function handleGoogle() {
     setLoading(true)
     setError('')
+    setNotice('')
     try {
-      await mockAuth.signInWithGoogle()
+      await mockAuth.signInWithGoogle({ nextPath: nextPath || '' })
     } catch (err) {
       setError(mapAuthError(err.code, t))
     } finally {
@@ -135,6 +157,8 @@ function LoginPage() {
           </h1>
           <p className="ak-auth-card__subtitle">{businessLogin ? t.loginSubtitleB2B : t.loginSubtitle}</p>
         </header>
+
+        {notice ? <div className="ak-auth-alert ak-auth-alert--success">{notice}</div> : null}
 
         <form className="ak-auth-card__form" onSubmit={handleSubmit} noValidate>
           <div className={`ak-auth-field has-leading-icon${fieldErrors.email ? ' has-error' : ''}`}>

@@ -4,7 +4,7 @@ import leaves from '@ak-login/corner-leaves.png'
 import botanicalDivider from '@ak-login/botanical-divider.png'
 import productPhoto from '@ak-login/login-product-nablus.png'
 import flagDe from '@ak-login/flag-de.png'
-import tatreez from '@ak-login/tatreez-border.png'
+import tatreez from '@ak-welcome/images/tatreez-border.png'
 import LoginForm from './LoginForm'
 import './Anmelden.css'
 

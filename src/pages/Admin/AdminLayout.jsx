@@ -19,6 +19,9 @@ import {
   Users,
   Wallet,
   LogOut,
+  ArrowLeftRight,
+  ChartColumn,
+  TrendingUp,
 } from 'lucide-react'
 const logo = siteImages['/images/brand/logo-horizontal.png']
 import { AdminAuth, AdminService } from '../../services'
@@ -51,6 +54,7 @@ const NAV = [
     items: [
       { to: '/admin/produkte', labelKey: 'adminNavProducts', icon: Package },
       { to: '/admin/bestand', labelKey: 'adminNavInventory', icon: Boxes },
+      { to: '/admin/germany-replenishment', labelKey: 'adminNavReplenish', icon: ArrowLeftRight },
     ],
   },
   {
@@ -67,6 +71,7 @@ const NAV = [
     items: [
       { to: '/admin/treue', labelKey: 'adminNavLoyalty', icon: Star },
       { to: '/admin/willkommensspiel', labelKey: 'adminNavGame', icon: Gamepad2 },
+      { to: '/admin/customer-growth', labelKey: 'adminNavCustomerGrowth', icon: TrendingUp },
     ],
   },
   {
@@ -74,6 +79,7 @@ const NAV = [
     groupKey: 'adminGroupIntelligence',
     items: [
       { to: '/admin/finanzen', labelKey: 'adminNavFinance', icon: Wallet },
+      { to: '/admin/market-intelligence', labelKey: 'adminNavMarketIntel', icon: ChartColumn },
       { to: '/admin/ki', labelKey: 'adminNavAi', icon: Sparkles },
     ],
   },
@@ -90,11 +96,14 @@ const CRUMB_MAP = [
   { match: '/admin/vertraege', key: 'adminContractsTitle' },
   { match: '/admin/produkte', key: 'adminProductsTitle' },
   { match: '/admin/bestand', key: 'adminInventoryTitle' },
+  { match: '/admin/germany-replenishment', key: 'adminReplenishTitle' },
   { match: '/admin/kunden', key: 'adminCustomersTitle' },
   { match: '/admin/unternehmen', key: 'adminCompaniesTitle' },
   { match: '/admin/treue', key: 'adminLoyaltyTitle' },
   { match: '/admin/willkommensspiel', key: 'adminGameTitle' },
+  { match: '/admin/customer-growth', key: 'cgTitle' },
   { match: '/admin/finanzen', key: 'adminFinanceTitle' },
+  { match: '/admin/market-intelligence', key: 'miTitle' },
   { match: '/admin/ki', key: 'adminAiTitle' },
   { match: '/admin/einstellungen', key: 'adminSettingsTitle' },
   { match: '/admin', key: 'adminNavDashboard', end: true },

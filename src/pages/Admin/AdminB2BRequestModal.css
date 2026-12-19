@@ -111,6 +111,7 @@
   margin: 0;
   padding: 4px 0 8px;
   list-style: none;
+  direction: rtl;
 }
 
 .ak-b2b-modal__steps li {
@@ -399,17 +400,19 @@
   border: 1px solid #791326;
   border-radius: 8px;
   background: #791326;
-  color: #faf3e8;
+  color: #fff;
   font: inherit;
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
-.ak-b2b-modal__btn:hover:not(:disabled) {
+.ak-b2b-modal__btn:hover:not(:disabled):not(.ak-b2b-modal__btn--ghost):not(.ak-b2b-modal__btn--reject) {
   background: #54101c;
   border-color: #54101c;
+  color: #fff;
 }
 
 .ak-b2b-modal__btn:disabled {
@@ -422,8 +425,9 @@
   color: #791326;
 }
 
-.ak-b2b-modal__btn--reject:hover {
+.ak-b2b-modal__btn--reject:hover:not(:disabled) {
   background: #f8f1f2;
+  border-color: #791326;
   color: #54101c;
 }
 
@@ -432,8 +436,9 @@
   color: #791326;
 }
 
-.ak-b2b-modal__btn--ghost:hover {
+.ak-b2b-modal__btn--ghost:hover:not(:disabled) {
   background: #f8f1f2;
+  border-color: #791326;
   color: #54101c;
 }
 
@@ -447,6 +452,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  justify-content: flex-start;
 }
 
 .ak-b2b-agree {
@@ -603,7 +609,8 @@
   white-space: normal;
 }
 
-.ak-b2b-agree__pay .ak-b2b-modal__btn--ghost:hover:not(:disabled) {
+.ak-b2b-agree__pay .ak-b2b-modal__btn--ghost:hover:not(:disabled),
+.ak-b2b-agree__actions .ak-b2b-modal__btn--ghost:hover:not(:disabled) {
   background: #f8f1f2;
   border-color: #791326;
   color: #54101c;
@@ -993,8 +1000,10 @@
 }
 
 .ak-b2b-modal__quote-company dd[dir='ltr'],
-.ak-b2b-modal__quote-terms dd[dir='ltr'] {
-  text-align: right;
+.ak-b2b-modal__quote-terms dd[dir='ltr'],
+.ak-b2b-modal__company dd[dir='ltr'] {
+  text-align: start;
+  unicode-bidi: isolate;
 }
 
 .ak-b2b-modal__quote-total dd {
@@ -1195,6 +1204,13 @@
     white-space: normal;
     text-align: center;
   }
+}
+
+.ak-b2b-modal__next,
+.ak-b2b-modal__block,
+.ak-b2b-modal__decision,
+.ak-b2b-modal__card {
+  text-align: start;
 }
 
 .ak-b2b-modal__next {

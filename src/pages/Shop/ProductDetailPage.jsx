@@ -219,8 +219,8 @@ function ProductDetailPage() {
       return
     }
     if (stockReady && next > maxQty) {
-      setQty(Math.max(1, maxQty))
-      setQtyWarn(tf('pdpQtyMaxWarn', { n: String(maxQty) }))
+      setQty(Math.max(1, maxQty || 1))
+      setQtyWarn(maxQty > 0 ? tf('pdpQtyMaxWarn', { n: String(maxQty) }) : t.pdpOutOfStock || t.shopSold || 'Sold')
       return
     }
     setQtyWarn('')
@@ -239,8 +239,8 @@ function ProductDetailPage() {
       return
     }
     if (qty > stock) {
-      setQty(stock)
-      setQtyWarn(tf('pdpQtyMaxWarn', { n: String(stock) }))
+      setQty(Math.max(1, stock))
+      setQtyWarn(stock > 0 ? tf('pdpQtyMaxWarn', { n: String(stock) }) : t.pdpOutOfStock || t.shopSold || 'Sold')
       return
     }
     CartService.add(product.id, qty, size.id)
@@ -257,8 +257,8 @@ function ProductDetailPage() {
       return
     }
     if (qty > stock) {
-      setQty(stock)
-      setQtyWarn(tf('pdpQtyMaxWarn', { n: String(stock) }))
+      setQty(Math.max(1, stock))
+      setQtyWarn(stock > 0 ? tf('pdpQtyMaxWarn', { n: String(stock) }) : t.pdpOutOfStock || t.shopSold || 'Sold')
       return
     }
     const checkout = {

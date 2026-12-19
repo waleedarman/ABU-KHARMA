@@ -1,4 +1,4 @@
-import goldSpark from '../assets/welcome-game/christmas/effects/gold-spark.png'
+import goldSpark from '../assets/game/christmas/effects/gold-spark.png'
 
 const particles = [
   { left: '61%', top: '19%', size: '20px', delay: '-1.7s' },

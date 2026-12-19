@@ -13,7 +13,10 @@ try {
 /** Admin Arabic pack only — never DE/EN, never site LanguageContext. */
 const ADMIN_AR = { ...siteAr, ...storyAr, ...adminAr }
 
-/** Admin is Arabic-only — does not change global site language (B2C/B2B). */
+/**
+ * Admin is Arabic-only with RTL layout (sidebar on the right), like Logistics.
+ * Does not change B2C/B2B LanguageContext.
+ */
 export function useAdminI18n() {
   useEffect(() => {
     try {
@@ -23,6 +26,8 @@ export function useAdminI18n() {
     }
     document.documentElement.lang = 'ar'
     document.documentElement.dir = 'rtl'
+    document.documentElement.classList.add('is-rtl')
+    document.documentElement.classList.remove('is-ltr')
   }, [])
 
   return useMemo(() => {

@@ -175,12 +175,31 @@ function AdminSettingsPage() {
     try {
       const result = await AdminService.updateSeasonalTheme(seasonal)
       if (result && result.ok === false) {
-        setNotice({ title: t.adminNoticeError, text: t.adminError, error: true })
+        const detail =
+          result.reason === 'admin-auth'
+            ? t.adminLoginTitle || 'Admin login required'
+            : result.message || t.adminError
+        setNotice({ title: t.adminNoticeError, text: detail, error: true })
       } else {
         setNotice({ title: t.adminNoticeSuccess, text: t.seasonalSaved })
+        if (seasonal === 'christmas') {
+          try {
+            const { createGameAudio } = await import('../../game/sound')
+            const audio = createGameAudio()
+            audio.unlock()
+            audio.playChristmasMode()
+            window.setTimeout(() => audio.dispose(), 1200)
+          } catch {
+            // sound is optional
+          }
+        }
       }
-    } catch {
-      setNotice({ title: t.adminNoticeError, text: t.adminError, error: true })
+    } catch (err) {
+      setNotice({
+        title: t.adminNoticeError,
+        text: err?.message || t.adminError,
+        error: true,
+      })
     } finally {
       setBusy(false)
     }
