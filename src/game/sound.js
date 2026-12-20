@@ -45,6 +45,8 @@ export function createGameAudio() {
   }
 
   function tone({ freq = 440, duration = 0.12, type = 'sine', gain = 0.08, slide = 0 }) {
+    // Game sound is disabled completely.
+    return
     if (muted) return
     const audio = ensure()
     if (!audio) return
